@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>멍멍이 월드</title>
+<title>멍글멍글 월드</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#bfe6ae;color:#28432c;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block}
@@ -21,6 +21,10 @@
 button{font:inherit;border:0;border-radius:12px;padding:12px 15px;background:#4f9b59;color:white;font-weight:800;cursor:pointer;box-shadow:0 3px 10px #234d2520;font-size:14px}
 button.light{background:#fff;color:#315b38;border:1px solid #d6e7d3}
 #greet{background:#fff;color:#315b38;border:1px solid #d6e7d3;touch-action:manipulation;pointer-events:auto;user-select:none;-webkit-user-select:none}
+#train{display:none;position:relative;overflow:hidden;background:transparent;color:#fff;border:1.5px solid #fff;box-shadow:none;text-shadow:0 1px 4px #263b25,0 0 2px #263b25;isolation:isolate}
+#train .coolFill{position:absolute;inset:0 auto 0 0;width:100%;background:#e7b84e;opacity:.78;transform:scaleX(0);transform-origin:left center;z-index:-1;transition:transform .12s linear}
+#train .coolText{position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:10px;line-height:14px;color:#fff;white-space:nowrap;text-shadow:0 1px 4px #263b25,0 0 2px #263b25}
+#train:disabled{opacity:.72;cursor:default}
 button:active{transform:scale(.97)}
 #joystick{position:fixed;left:18px;bottom:18px;width:148px;height:148px;z-index:5;border-radius:50%;background:#ffffff9c;border:2px solid #ffffffd9;display:none;touch-action:none;overscroll-behavior:contain}
 #stick{position:absolute;left:46px;top:46px;width:52px;height:52px;border-radius:50%;background:#5d9e62;border:3px solid #fff;box-shadow:0 3px 10px #315b3835}
@@ -63,6 +67,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  #statWarnings{font-size:9px;line-height:1.2;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;overflow:visible;}
  #actions{right:9px;left:auto;top:160px;bottom:auto;flex-direction:column;align-items:stretch;gap:8px}
  #actions button{font-size:8.3px;padding:7.15px 7.15px;min-width:75.3px;min-height:29.3px;border-radius:8px}
+ #train .coolText{top:-15px;font-size:9px}
  #jumpButton{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important;width:54px;height:54px;min-width:54px}
  #jumpButton:active,#jumpButton:focus,#jumpButton:focus-visible{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important}
  #cloudScreen .card p{position:relative;top:auto;left:auto;transform:none;width:90vw;max-height:26vh;overflow:auto;font-size:13px;padding:8px 11px;line-height:1.45;margin:12px 0 0}
@@ -78,7 +83,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 <div id="players" class="panel">🌱 함께 있는 강아지 <b id="count">0</b></div>
 <div id="desktopHint">WASD / 방향키 이동 · 스페이스 또는 점프 버튼: 한 번 점프</div>
 <div id="joystick"><div id="stick"></div><button id="jumpButton" type="button" aria-label="점프">↑</button></div>
-<div id="actions"><button id="greet">👋 인사하기</button><button class="light" id="eat">🍖 밥먹기</button><button class="light" id="drink">💧 물먹기</button></div>
+<div id="actions"><button id="greet">👋 인사하기</button><button class="light" id="eat">🍖 밥먹기</button><button class="light" id="drink">💧 물먹기</button><button id="train" type="button"><span class="coolFill"></span><span class="coolText" id="trainCooldown"></span>🎓 교육하기</button></div>
 <div id="meters" class="panel">
  <div class="meter"><div class="meterline"><span>🍖 배고픔</span><b id="hungerN">10</b></div><div class="track"><div class="fill" id="hunger"></div></div></div>
  <div class="meter"><div class="meterline"><span>💧 갈증</span><b id="thirstN">10</b></div><div class="track"><div class="fill" id="thirst"></div></div></div>
@@ -359,6 +364,7 @@ function updateSoccerBall(dt,playerDog,npcDogs){
 }
 
 let onlineSocket=null,onlineId=null,onlineJoined=false,remotePlayers=new Map(),pendingGreetings=new Map(),lastNetworkSend=0;
+let trainCooldownUntil=0,trainTargetId=null,trainTargetModel=null,trainRolls=new Map(),localTrainRoll=null;
 const ballImpactEffects=[];
 function spawnBallImpact(index,kind='kick'){
  const b=soccerBalls[index];if(!b)return;
@@ -398,6 +404,15 @@ onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);p
 onlineSocket.on('ball:hit',data=>{if(Number.isInteger(data?.index))spawnBallImpact(data.index,'hit');if(dead||cloudMode)return;stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공에 부딪혔어요! 기분 +2 · 배고픔 -1 · 갈증 -1')});
  onlineSocket.on('ball:impact',data=>{if(Number.isInteger(data?.index))spawnBallImpact(data.index,'hit')});
 onlineSocket.on('ball:kicked',data=>{if(data&&Number.isInteger(data.index)&&soccerBalls[data.index]){const b=soccerBalls[data.index];b.group.position.y=Math.max(.53,b.group.position.y);spawnBallImpact(data.index,'kick')}});
+onlineSocket.on('player:trained',data=>{
+ if(!data||!data.targetId||!data.from||!data.to)return;
+ playThwack();if(data.attackerId===onlineId){trainCooldownUntil=performance.now()+33000;updateTrainButton();headPuff()}
+ const target=data.targetId===onlineId?player:remotePlayers.get(data.targetId)?.d;
+ if(!target)return;
+ const start=new THREE.Vector3(data.from.x,0,data.from.z),end=new THREE.Vector3(data.to.x,0,data.to.z);
+ trainRolls.set(data.targetId,{model:target,start,end,startedAt:Date.now(),duration:1250,baseY:target.position.y||0});
+ if(data.targetId===onlineId){rolling=1.25;localTrainRoll={start,end,startedAt:Date.now(),duration:1250};toast('데굴데굴! 교육받았어요!')}
+});
 onlineSocket.on('player:greet',data=>{
  if(!data||!data.id||data.id===onlineId)return;
  if(!['사랑해','화났어','우울해'].includes(data.message))return;
@@ -451,7 +466,9 @@ onlineSocket.on('player:greet',data=>{
    entry.hidden=false;
   }
   const remoteY=Number.isFinite(rp.y)?rp.y:0;
-  entry.d.position.set(rp.x||0,remoteY,rp.z||0);
+  const activeRoll=trainRolls.get(rp.id);
+  if(activeRoll){const u=Math.min(1,(Date.now()-activeRoll.startedAt)/activeRoll.duration);entry.d.position.set(THREE.MathUtils.lerp(activeRoll.start.x,activeRoll.end.x,u),remoteY+Math.sin(u*Math.PI)*.55,THREE.MathUtils.lerp(activeRoll.start.z,activeRoll.end.z,u));entry.d.rotation.x=Math.sin(u*Math.PI*6)*.95;if(u>=1){entry.d.rotation.x=0;trainRolls.delete(rp.id)}}
+  else entry.d.position.set(rp.x||0,remoteY,rp.z||0);
   entry.d.rotation.y=rp.ry||0;
   if(rp.jumpStartedAt&&rp.jumpStartedAt!==entry.jumpStartedAt){
     entry.jumpStartedAt=rp.jumpStartedAt;entry.jumpBaseY=remoteY;
@@ -463,12 +480,12 @@ onlineSocket.on('player:greet',data=>{
   if(!rp.dead&&entry.d.userData.age!==rp.age){setDogAge(entry.d,rp.age||0)}
  }
  for(const [id,entry] of remotePlayers){
-  if(!seen.has(id)){scene.remove(entry.d);remotePlayers.delete(id)}
+  if(!seen.has(id)){scene.remove(entry.d);remotePlayers.delete(id);trainRolls.delete(id)}
  }
 });}
 function checkOnlineBallTouches(){ /* 온라인 공 충돌은 서버에서 판정 */ }
 
-let player=null,others=[],keys={},joy={x:0,y:0},cameraYaw=0,cameraDist=9,drag=false,lastX=0,stats={h:10,t:10,m:10},dead=false,deathTime=0,cloudMode=false,eventTimer=8,eventActive=0,eventType='',lastStatTick=0,hungerClock=0,thirstClock=0,moodClock=0,skeletonModel=null,sniffWait=0,sniffDuration=0,sniffTarget=null,poopSpeechActive=false,deathSent=false,age=0,dayClock=0,nightMode=false,deathMessage='',deathTitle='',jumpV=0,jumpTime=0,tapTime=0,rolling=0,uprightMode=false,spacePhase=0;
+let player=null,others=[],keys={},joy={x:0,y:0},cameraYaw=0,cameraDist=9,drag=false,lastX=0,stats={h:10,t:10,m:10},dead=false,deathTime=0,cloudMode=false,ageElapsed=0,eventTimer=8,eventActive=0,eventType='',lastStatTick=0,hungerClock=0,thirstClock=0,moodClock=0,skeletonModel=null,sniffWait=0,sniffDuration=0,sniffTarget=null,poopSpeechActive=false,deathSent=false,age=0,dayClock=0,nightMode=false,deathMessage='',deathTitle='',jumpV=0,jumpTime=0,tapTime=0,rolling=0,uprightMode=false,spacePhase=0;
 
 function playButtonClick(){
  try{
@@ -613,6 +630,29 @@ function setDogAge(model,value){
 function updateAgeStatus(){
  const el=document.getElementById('ageStatus');if(el)el.textContent='🐾 '+age+'살';
 }
+function updateTrainButton(){
+ const b=document.getElementById('train');if(!b)return;
+ const eligible=age>=7&&!dead&&!cloudMode;b.style.display=eligible?'block':'none';
+ const left=Math.max(0,trainCooldownUntil-performance.now()),fill=b.querySelector('.coolFill'),label=document.getElementById('trainCooldown');
+ const progress=1-left/33000;if(fill)fill.style.transform=`scaleX(${Math.max(0,Math.min(1,progress))})`;
+ if(label)label.textContent=left>0?`${Math.ceil(left/1000)}초`:(trainTargetId?'상대 선택됨':'가까이 접근하세요');
+ b.disabled=!eligible||left>0||!trainTargetId;
+}
+function playThwack(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=playThwack.ctx||(playThwack.ctx=new AC());if(ac.state==='suspended')ac.resume();const now=ac.currentTime;
+ const noise=ac.createBuffer(1,Math.floor(ac.sampleRate*.12),ac.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+ const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=noise;filter.type='lowpass';filter.frequency.setValueAtTime(950,now);filter.frequency.exponentialRampToValueAtTime(180,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.55,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.13);src.connect(filter);filter.connect(gain);gain.connect(ac.destination);src.start(now);src.stop(now+.14);
+ }catch(e){}
+}
+function headPuff(){if(!player?.userData?.headPivot)return;const h=player.userData.headPivot,base=h.scale.clone(),start=performance.now();function tick(){if(!h.parent)return;const u=Math.min(1,(performance.now()-start)/650),pulse=1+Math.sin(u*Math.PI*5)*.22*(1-u);h.scale.set(base.x*pulse,base.y*pulse,base.z*pulse);if(u<1)requestAnimationFrame(tick);else h.scale.copy(base)}tick()}
+function findTrainTarget(){
+ trainTargetId=null;trainTargetModel=null;if(age<7||!player||dead||cloudMode)return;
+ let best=3.6;const fx=-Math.sin(player.rotation.y),fz=-Math.cos(player.rotation.y);
+ for(const [id,e] of remotePlayers){if(e.skeleton||e.hidden)continue;const dx=e.d.position.x-player.position.x,dz=e.d.position.z-player.position.z,dist=Math.hypot(dx,dz);if(dist<.8||dist>best)continue;const dot=(dx*fx+dz*fz)/dist;if(dot<.55)continue;best=dist;trainTargetId=id;trainTargetModel=e.d;}
+ updateTrainButton();
+}
+document.getElementById('train').addEventListener('click',()=>{if(!trainTargetId||performance.now()<trainCooldownUntil||age<7)return;if(onlineSocket?.connected&&onlineJoined){onlineSocket.emit('player:train',{targetId:trainTargetId})}else toast('온라인 접속 후 사용할 수 있어요')});
+
 function playDeathSound(){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -657,13 +697,13 @@ function updateDayNight(dt){
   scene.fog.color.set(night?0x101a35:0xb9e1f2);
   hemi.intensity=night?.34:2;
   sun.intensity=night?.12:2.25;
-  lampLight.intensity=night?4.2:0;
+  lampLight.intensity=night?5.46:0;
   lampHead.material.emissiveIntensity=night?1.8:0;
   toast(night?'🌙 밤이 되었어요':'🌤️ 아침이 되었어요');
  }
 }
 
-function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined)onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true)}
+function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined)onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=7;ageElapsed=1120;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,7);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true)}
 document.getElementById('enter').onclick=enter;
 document.getElementById('reborn').onclick=(e)=>{e.preventDefault();e.stopPropagation();Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cloudMode=false;dead=false;if(scene.userData.cloudGroup){scene.remove(scene.userData.cloudGroup);scene.userData.cloudGroup=null}scene.traverse(o=>{if(o.userData.ghostOriginals){o.userData.ghostOriginals.forEach(([m,op,tr])=>{m.transparent=tr;m.opacity=op});delete o.userData.ghostOriginals}});scene.remove(player);if(skeletonModel){scene.remove(skeletonModel);skeletonModel=null}player=null;document.getElementById('cloudScreen').style.display='none';document.getElementById('deathMessageBanner')?.remove();setDefecationVisual(false);showGameUI(true);document.getElementById('join').style.display='grid'};
 // Offline NPC dogs removed: only real online players appear in the park.
@@ -790,7 +830,7 @@ function poop(){
  if(onlineSocket?.connected&&onlineJoined)onlineSocket.emit('poop:create',{x,z});
  else addPoopVisual(x,z,'local-'+Date.now()+'-'+Math.random());
 }
-function poopSpeech(message='냠냠 (우엑)'){if(poopSpeechActive)return;poopSpeechActive=true;let c=document.createElement('canvas');c.width=300;c.height=90;let x=c.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#795b55';x.lineWidth=4;x.beginPath();x.roundRect(5,5,290,70,22);x.fill();x.stroke();x.fillStyle='#61433a';x.font='bold 27px sans-serif';x.textAlign='center';x.fillText(message,150,51);let sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.2,.66,1);sp.position.copy(player.position);sp.position.y+=3.2;scene.add(sp);setTimeout(()=>{scene.remove(sp);poopSpeechActive=false},1800)}
+function poopSpeech(message='냠냠 (우엑)'){if(poopSpeechActive||!player)return;poopSpeechActive=true;let c=document.createElement('canvas');c.width=300;c.height=90;let x=c.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#795b55';x.lineWidth=4;x.beginPath();x.roundRect(5,5,290,70,22);x.fill();x.stroke();x.fillStyle='#61433a';x.font='bold 27px sans-serif';x.textAlign='center';x.fillText(message,150,51);let texture=new THREE.CanvasTexture(c);let sp=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sp.scale.set(2.2,.66,1);sp.position.set(0,3.2,0);player.add(sp);setTimeout(()=>{if(sp.parent)sp.parent.remove(sp);texture.dispose();sp.material.dispose();poopSpeechActive=false},1800)}
 function eatPoop(g){if(!player||dead||eventActive>0)return;let start=player.position.clone(),dest=g.position.clone();toast('똥을 발견했어요…');let begin=performance.now();function finish(){let elapsed=(performance.now()-begin)/1000;if(elapsed<.75){player.position.lerpVectors(start,dest,Math.min(1,elapsed/.75));player.userData.headPivot.rotation.x=-.35;player.rotation.y=Math.atan2(-(dest.x-start.x),-(dest.z-start.z));requestAnimationFrame(finish)}else{player.userData.headPivot.rotation.x=0;scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g);if(onlineSocket?.connected&&g.userData.poopId)onlineSocket.emit('poop:remove',{id:g.userData.poopId});stats.m=Math.max(0,stats.m-1);moodClock=0;updateBars();poopSpeech('냠냠 (우엑)  기분 -1')}}finish()}
 function becomeSkeleton(){if(!player||skeletonModel)return;let name=player.userData.name||document.getElementById('nickname').value||'친구';let pos=player.position.clone(),rot=player.rotation.y;player.visible=false;skeletonModel=skeletonDog(name);skeletonModel.position.copy(pos);skeletonModel.rotation.y=rot;skeletonModel.scale.setScalar(1.3/3*1.5);scene.add(skeletonModel)}
 function cloudWorld(){document.getElementById('lifespanResult').textContent='내가 키운 나이: '+age+'살';document.getElementById('deathMessageBanner')?.remove();if(skeletonModel){scene.remove(skeletonModel);skeletonModel=null}cloudMode=true;showGameUI(false);if(skeletonModel){skeletonModel.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.28;m.depthWrite=false})}})}if(player){player.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.32; m.depthWrite=false})}})}let cloudGroup=new THREE.Group();cloudGroup.name='cloudworld';
@@ -817,8 +857,10 @@ function cloudWorld(){document.getElementById('lifespanResult').textContent='내
 function cameraUpdate(){if(!player)return;let target=player.position.clone().add(new THREE.Vector3(0,1.15,0));if(cloudMode){camera.position.set(0,43,.01);camera.lookAt(0,0,0);camera.up.set(0,0,-1);return}camera.up.set(0,1,0);camera.position.set(target.x+Math.sin(cameraYaw)*cameraDist,target.y+4.1,target.z+Math.cos(cameraYaw)*cameraDist);camera.lookAt(target)}
 let clock=new THREE.Clock(),elapsed=0;function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updateWalkers(dt,t);
 if(player&&!dead&&!cloudMode){
- elapsed+=dt;updateDayNight(dt);
- const previousAge=age;age=Math.min(15,Math.floor(dayClock/160));
+ findTrainTarget();updateTrainButton();
+ if(localTrainRoll){const u=Math.min(1,(Date.now()-localTrainRoll.startedAt)/localTrainRoll.duration);player.position.x=THREE.MathUtils.lerp(localTrainRoll.start.x,localTrainRoll.end.x,u);player.position.z=THREE.MathUtils.lerp(localTrainRoll.start.z,localTrainRoll.end.z,u);if(u>=1)localTrainRoll=null;}
+ elapsed+=dt;ageElapsed+=dt;updateDayNight(dt);
+ const previousAge=age;age=Math.min(15,Math.floor(ageElapsed/160));
  if(age!==previousAge){
   setDogAge(player,age);updateAgeStatus();
   if(onlineSocket?.connected)onlineSocket.emit('player:age',{age});
