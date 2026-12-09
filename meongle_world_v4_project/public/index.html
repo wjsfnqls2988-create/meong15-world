@@ -17,9 +17,12 @@
 #actions.start-preview{opacity:.32;filter:saturate(.35)}
 #actions.start-preview button{background:#879b83;color:#f7faf5;border:1px solid #d9e3d5;box-shadow:none;font-size:12px;padding:8px 10px;border-radius:10px}
 #actions.start-preview button.light{background:#eef2eb;color:#71806d;border-color:#dce4d8}
+#actions.start-preview #greet{background:#fff;color:#315b38;border-color:#d6e7d3}
 button{font:inherit;border:0;border-radius:12px;padding:12px 15px;background:#4f9b59;color:white;font-weight:800;cursor:pointer;box-shadow:0 3px 10px #234d2520;font-size:14px}
 button.light{background:#fff;color:#315b38;border:1px solid #d6e7d3}
+#greet{background:#fff;color:#315b38;border:1px solid #d6e7d3}
 button:active{transform:scale(.97)}
+#screenSwitch{display:none;position:fixed;right:9px;top:108px;z-index:12;padding:8px 10px;border-radius:12px;background:#ffffffdf;color:#315b38;border:1px solid #d6e7d3;font-size:12px;font-weight:900;touch-action:manipulation}
 #joystick{position:fixed;left:18px;bottom:18px;width:148px;height:148px;z-index:5;border-radius:50%;background:#ffffff9c;border:2px solid #ffffffd9;display:none;touch-action:none;overscroll-behavior:contain}
 #stick{position:absolute;left:46px;top:46px;width:52px;height:52px;border-radius:50%;background:#5d9e62;border:3px solid #fff;box-shadow:0 3px 10px #315b3835}
 #jumpButton{position:fixed!important;left:178px!important;bottom:63px!important;right:auto!important;top:auto!important;margin:0!important;transform:none!important;width:58px;height:58px;min-width:58px;padding:0;border-radius:50%;z-index:20;background:#4f9b59;color:#fff;border:3px solid #fff;box-shadow:0 3px 10px #234d2540;font-size:25px;line-height:1;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:none} #jumpButton:active,#jumpButton:focus,#jumpButton:focus-visible{left:178px!important;bottom:63px!important;right:auto!important;top:auto!important;margin:0!important;transform:none!important;outline:none}
@@ -49,7 +52,8 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 @media(pointer:fine){#joystick{display:block;opacity:.62}#desktopHint{top:auto;bottom:8px}}
 @media(max-width:720px){
  #top{font-size:16px;left:9px;top:9px;padding:9px 12px}
- #players{top:65px;right:9px;font-size:13px;padding:9px 11px}
+ #players{top:9px;right:9px;font-size:12px;padding:8px 10px;max-width:44vw}
+ #screenSwitch{display:block;top:65px;left:9px;right:auto}
  #joystick{display:block;left:12px;bottom:14px;width:140px;height:140px}
  #stick{left:43px;top:43px}
  #meters{width:132px;right:8px;bottom:8px;padding:7px 8px;gap:4px}
@@ -57,8 +61,12 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  .meterline{font-size:10px;line-height:1.2}.track{height:6px;margin-top:3px}
  #ageStatus{font-size:10px;margin-top:3px}
  #statWarnings{font-size:9px;line-height:1.2}
- #actions{right:8px;bottom:174px;flex-direction:column;align-items:stretch;gap:5px}
- #actions button{font-size:11px;padding:8px 9px;min-width:92px}
+ #actions{right:9px;left:auto;top:160px;bottom:auto;flex-direction:column;align-items:stretch;gap:12px}
+ #actions button{font-size:12px;padding:11px 10px;min-width:112px;min-height:44px}
+ #jumpButton{left:auto!important;right:8px!important;top:auto!important;bottom:150px!important;width:54px;height:54px;min-width:54px}
+ #jumpButton:active,#jumpButton:focus,#jumpButton:focus-visible{left:auto!important;right:8px!important;top:auto!important;bottom:150px!important}
+ #cloudScreen .card p{position:absolute;top:calc(50% + 42px);left:50%;transform:translateX(-50%);width:90vw;max-height:20vh;overflow:auto;font-size:13px;padding:8px 11px;line-height:1.45;margin:0}
+ #cloudScreen .card h1{font-size:24px;margin-top:7vh}
  #desktopHint{display:none}
 }
 </style></head>
@@ -66,6 +74,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 <div id="game"></div>
 <div id="top" class="panel">🐾 강아지 15살까지 키우기<small>생명은 소중히 다뤄요</small></div>
 <div id="players" class="panel">🌱 함께 있는 강아지 <b id="count">0</b></div>
+<button id="screenSwitch" type="button" aria-label="화면 방향 전환">↻ 화면전환</button>
 <div id="desktopHint">WASD / 방향키 이동 · 스페이스 또는 점프 버튼: 한 번 점프</div>
 <div id="joystick"><div id="stick"></div><button id="jumpButton" type="button" aria-label="점프">↑</button></div>
 <div id="actions"><button id="greet">👋 인사하기</button><button class="light" id="eat">🍖 밥먹기</button><button class="light" id="drink">💧 물먹기</button></div>
@@ -80,7 +89,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 <div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">강아지 몇살까지 키울수 있나요? 밥과 물의 수치가0이 되지 않도록 챙겨먹고 기분이 0이되지않게 계속 놀아주세요. 15살까지 키웠다면 당신은 진정한 보호자입니다.</p>
 <label>닉네임</label><input id="nickname" maxlength="8" minlength="1" value="바니">
 <label>강아지 선택</label><select id="breed"><option value="maltipoo">말티푸</option><option value="poodle">푸들</option><option value="maltese">말티즈</option><option value="shihtzu">시츄</option><option value="bulldog">불독</option><option value="pom">포메라니안</option><option value="dachshund">닥스훈트</option></select>
-<button id="enter">잔디밭 입장하기 🌿</button><p class="note">재미로 즐겨주세요 :)</p></div></div>
+<button id="enter">잔디밭 입장하기 🌿</button><p class="note">현재는 플레이 테스트용 시제품입니다. 다른 기기의 실제 플레이어와 만나려면 온라인 서버 연결이 추가로 필요합니다.</p></div></div>
 <div id="cloudScreen"><div class="card"><div id="lifespanResult">내가 키운 나이: 0살</div><h1>구름 위에서 잠시 쉬어가요</h1><p>아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.<br>당신의 작은 발자국도 이곳에 남아 있어요.</p><button id="reborn">다시태어나기</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -156,7 +165,7 @@ function makeTrainingHurdle(x,z,rotation,label,color){
  }
  const rail=new THREE.Mesh(new THREE.BoxGeometry(2.35,.11,.16),barMat);
  rail.position.y=.49;rail.castShadow=true;g.add(rail);
- const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.35,.035,.17),M(0xffffff));stripe.position.y=.55;g.add(stripe);
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.35,.035,.17),M(color));stripe.position.y=.55;g.add(stripe);
  g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
  return {group:g,x,z,rotation,label};
 }
@@ -326,7 +335,9 @@ let onlineSocket=null,onlineId=null,onlineJoined=false,remotePlayers=new Map(),l
 if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;if(player&&!dead){onlineSocket.emit('player:join',{name:player.userData.name,breed:document.getElementById('breed').value});onlineJoined=true}});onlineSocket.on('poop:state',data=>{if(!Array.isArray(data))return;for(const g of poopObjects)scene.remove(g);poopObjects=[];data.forEach(p=>addPoopVisual(p.x,p.z,p.id))});
 onlineSocket.on('poop:add',p=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))addPoopVisual(p.x,p.z,p.id)});
 onlineSocket.on('poop:remove',data=>{const g=poopObjects.find(p=>p.userData.poopId===data?.id);if(g){scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g)}});
-onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);poopObjects=[];toast('청소부가 왔다갑니다')});onlineSocket.on('world:snapshot',data=>{
+onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);poopObjects=[];toast('청소부가 왔다갑니다')});
+onlineSocket.on('ball:hit',()=>{if(dead||cloudMode)return;stats.m=Math.min(10,stats.m+1);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공에 부딪혔어요!')});
+onlineSocket.on('world:snapshot',data=>{
  if(!data||!Array.isArray(data.players))return;
  document.getElementById('count').textContent=(data.count??data.players.length)+'/100';
  if(Array.isArray(data.balls)){data.balls.forEach((b,i)=>{if(soccerBalls[i]){soccerBalls[i].group.position.set(b.x,b.y,b.z);soccerBalls[i].velocity.set(b.vx,b.vy,b.vz)}})}
@@ -338,12 +349,14 @@ onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);p
   let entry=remotePlayers.get(rp.id);
   if(!entry){
    let model=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');
+   if(rp.dead)model.scale.setScalar(1/4.5);
    scene.add(model);
    entry={d:model,skeleton:!!rp.dead,deadAt:rp.dead?now:null,hidden:false};
    remotePlayers.set(rp.id,entry);
   }else if(!!rp.dead!==entry.skeleton){
    scene.remove(entry.d);
    entry.d=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');
+   if(rp.dead)entry.d.scale.setScalar(1/4.5);
    entry.skeleton=!!rp.dead;
    entry.deadAt=rp.dead?now:null;
    entry.hidden=false;
@@ -364,28 +377,18 @@ onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);p
    entry.deadAt=null;
    entry.hidden=false;
   }
-  entry.d.position.set(rp.x||0,0,rp.z||0);
+  const remoteY=Number.isFinite(rp.y)?rp.y:0;
+  entry.d.position.set(rp.x||0,remoteY,rp.z||0);
   entry.d.rotation.y=rp.ry||0;
+  if(rp.jumping)entry.jumpSeenAt=now;
   if(!rp.dead&&entry.d.userData.age!==rp.age){setDogAge(entry.d,rp.age||0)}
  }
  for(const [id,entry] of remotePlayers){
   if(!seen.has(id)){scene.remove(entry.d);remotePlayers.delete(id)}
  }
 });}
-function checkOnlineBallTouches(){
- if(!onlineSocket?.connected||!player||dead||cloudMode)return;
- const now=performance.now();
- for(let i=0;i<soccerBalls.length;i++){
-  const b=soccerBalls[i],dx=b.group.position.x-player.position.x,dz=b.group.position.z-player.position.z,dist=Math.hypot(dx,dz);
-  if(dist<1.65&&now-(b.lastPlayerTouch||0)>850){
-   b.lastPlayerTouch=now;
-   const nx=dist>.001?dx/dist:-Math.sin(player.rotation.y),nz=dist>.001?dz/dist:-Math.cos(player.rotation.y);
-   onlineSocket.emit('ball:kick',{index:i,nx,nz});
-   stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);
-   updateBars();toast('⚽ 공을 찼어요! 기분 +2 · 배고픔 -1 · 갈증 -1');
-  }
- }
-}
+function checkOnlineBallTouches(){ /* 온라인 공 충돌은 서버에서 판정 */ }
+
 let player=null,others=[],keys={},joy={x:0,y:0},cameraYaw=0,cameraDist=9,drag=false,lastX=0,stats={h:10,t:10,m:10},dead=false,deathTime=0,cloudMode=false,eventTimer=8,eventActive=0,eventType='',lastStatTick=0,hungerClock=0,thirstClock=0,moodClock=0,skeletonModel=null,sniffWait=0,sniffDuration=0,sniffTarget=null,poopSpeechActive=false,deathSent=false,age=0,dayClock=0,nightMode=false,deathMessage='',deathTitle='',jumpV=0,jumpTime=0,tapTime=0,rolling=0,uprightMode=false,spacePhase=0;
 
 function playButtonClick(){
@@ -409,6 +412,23 @@ document.addEventListener('pointercancel',releaseButton,true);
 document.addEventListener('pointerout',e=>{if(e.target.matches?.('button'))e.target.style.transform=''},true);
 
 function toast(s){let el=document.getElementById('toast');el.textContent=s;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1800)}
+document.getElementById('screenSwitch').addEventListener('click',async()=>{
+ try{
+  if(!document.fullscreenElement){
+   const root=document.documentElement;
+   if(root.requestFullscreen)await root.requestFullscreen();
+   if(screen.orientation?.lock)await screen.orientation.lock('landscape');
+   toast('가로 화면으로 전환했어요');
+  }else{
+   screen.orientation?.unlock?.();
+   await document.exitFullscreen();
+   toast('화면 자동 회전으로 돌아갔어요');
+  }
+ }catch(err){
+  toast('기기나 브라우저에서 화면 방향 전환을 지원하지 않아요. 자동 회전을 켜주세요.');
+ }
+});
+
 function playGreetingSound(kind){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -433,6 +453,75 @@ function playGreetingSound(kind){
   });
  }catch(e){}
 }
+
+const greetingParticles=[];
+function greetingEmojiTexture(emoji,color){
+ const c=document.createElement('canvas');c.width=128;c.height=128;
+ const x=c.getContext('2d');x.font='104px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
+ x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,64,68);
+ return new THREE.CanvasTexture(c);
+}
+function spawnGreetingEffect(message){
+ if(!player)return;
+ const config=message==='사랑해'
+  ?{emoji:'💗',count:9,spread:.72,life:1.45,vy:1.05,scale:.43,kind:'heart'}
+  :message==='화났어'
+  ?{emoji:'🔥',count:8,spread:.62,life:1.1,vy:1.55,scale:.48,kind:'fire'}
+  :{emoji:'💧',count:2,spread:.48,life:1.35,vy:-.95,scale:.38,kind:'tear'};
+ for(let i=0;i<config.count;i++){
+  let tex;
+  if(config.kind==='tear'){
+   // Draw a crisp, oversized blue tear so it remains visible on every device.
+   const c=document.createElement('canvas');c.width=128;c.height=128;
+   const x=c.getContext('2d');
+   const grad=x.createLinearGradient(28,20,100,112);
+   grad.addColorStop(0,'#dffaff');grad.addColorStop(.38,'#45d9ff');grad.addColorStop(1,'#0879ed');
+   x.fillStyle=grad;x.beginPath();x.moveTo(64,8);
+   x.bezierCurveTo(53,29,20,63,20,83);x.bezierCurveTo(20,110,40,124,64,124);
+   x.bezierCurveTo(88,124,108,110,108,83);x.bezierCurveTo(108,63,75,29,64,8);x.fill();
+   x.strokeStyle='#ffffff';x.lineWidth=5;x.stroke();
+   x.fillStyle='#ffffffaa';x.beginPath();x.ellipse(47,78,9,18,-.35,0,Math.PI*2);x.fill();
+   tex=new THREE.CanvasTexture(c);
+  }else tex=greetingEmojiTexture(config.emoji);
+  const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});
+  const sp=new THREE.Sprite(mat);
+  const side=config.kind==='tear'?(i===0?-.25:.25):(Math.random()-.5)*config.spread;
+  const headY=config.kind==='tear'?.39:1.72;
+  const headZ=config.kind==='tear'?-.82:-.48+(Math.random()-.5)*.18;
+  sp.position.set(side,headY,headZ);
+  const scale=config.kind==='tear'?.34:config.scale*(.82+Math.random()*.38);
+  sp.scale.set(config.kind==='tear'?.34:scale,config.kind==='tear'?.52:scale,1);
+  // Tears attach to the head pivot at the exact eye positions; other effects follow the dog.
+  player.userData.headPivot.add(sp);
+  greetingParticles.push({
+   sp,tex,mat,life:config.life,maxLife:config.life,
+   baseX:side,baseY:headY,baseZ:headZ,
+   vy:config.kind==='tear'?config.vy:config.vy*(.7+Math.random()*.5),
+   kind:config.kind,phase:Math.random()*Math.PI*2
+  });
+ }
+}
+function updateGreetingEffects(dt){
+ for(let i=greetingParticles.length-1;i>=0;i--){
+  const p=greetingParticles[i];p.life-=dt;
+  if(p.life<=0){if(p.sp.parent)p.sp.parent.remove(p.sp);p.tex.dispose();p.mat.dispose();greetingParticles.splice(i,1);continue}
+  const elapsed=p.maxLife-p.life;
+  if(p.kind==='tear'){
+   // Start just below each eye and visibly stream down the cheeks.
+   p.sp.position.set(p.baseX,p.baseY-.48*(elapsed/p.maxLife),p.baseZ);
+   p.sp.scale.set(.34,.52,1);
+  }else{
+   const orbit=p.kind==='heart'?.13:.09;
+   p.sp.position.set(
+    p.baseX+Math.sin(elapsed*5+p.phase)*orbit,
+    p.baseY+p.vy*elapsed,
+    p.baseZ+Math.cos(elapsed*5+p.phase)*orbit
+   );
+   if(p.kind==='fire')p.sp.scale.setScalar(.48+elapsed*.08);
+  }
+  p.mat.opacity=Math.min(1,p.life/.28);
+ }
+}
 function dogSpeech(message){
  if(!player)return;
  const c=document.createElement('canvas');c.width=320;c.height=104;
@@ -445,7 +534,7 @@ function dogSpeech(message){
  setTimeout(()=>{if(sp.parent)sp.parent.remove(sp);sp.material.map.dispose();sp.material.dispose()},1450);
 }
 
-const badWords=['시발','씨발','ㅅㅂ','병신','븅신','개새끼','새끼','좆','닥쳐','미친놈','미친년','꺼져','느금마','엿먹어','애미','좆같은년','ㅈ같은년','보지','꼬추','허벌'];
+const badWords=['시발','씨발','ㅅㅂ','병신','븅신','개새끼','새끼','좆','닥쳐','미친놈','미친년','꺼져','느금마','엿먹어'];
 
 function setDogAge(model,value){
  if(!model?.userData)return;
@@ -519,7 +608,7 @@ function updateBars(){
  const warnings=[];if(stats.h<=5)warnings.push('🍖 배고파요! 밥을 먹여주세요.');if(stats.t<=5)warnings.push('💧 목말라요! 물을 마시게 해주세요.');if(stats.m<=5)warnings.push('💚 심심하고 우울해요! 친구와 놀아주세요.');
  document.getElementById('statWarnings').innerHTML=warnings.map(x=>'<div class="warningLine">'+x+'</div>').join('');
 }
-function showGameUI(show){['top','players','meters','joystick','desktopHint'].forEach(id=>{let el=document.getElementById(id);if(el)el.style.display=show?'':'none'});let actions=document.getElementById('actions');if(actions){actions.style.display='flex';actions.classList.toggle('start-preview',!show);actions.style.opacity=show?'1':'.32';actions.style.pointerEvents=show?'auto':'none'}if(!show){document.getElementById('greetMenu')?.remove();document.getElementById('toast').style.opacity=0}}
+function showGameUI(show){['top','players','meters','joystick','desktopHint'].forEach(id=>{let el=document.getElementById(id);if(el)el.style.display=show?'':'none'});let actions=document.getElementById('actions');if(actions){actions.style.display=show?'flex':'none';actions.classList.remove('start-preview');actions.style.opacity=show?'1':'0';actions.style.pointerEvents=show?'auto':'none'}if(!show){document.getElementById('greetMenu')?.remove();document.getElementById('toast').style.opacity=0}}
 showGameUI(false);
 function near(obj){return player&&player.position.distanceTo(obj.position)<2.8}
 function adjustStat(k){if(stats[k]<10){stats[k]=Math.min(10,stats[k]+1);updateBars();toast(k==='h'?'냠냠! 배고픔 +1 🍖':'꿀꺽! 갈증 +1 💧')}else toast('이미 충분해요!')}
@@ -534,14 +623,14 @@ function openGreetingMenu(e){
  menu.id='greetMenu';
  menu.className='panel';
  menu.style.cssText='position:fixed;z-index:9999;pointer-events:auto;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw;padding:12px;touch-action:manipulation;';
- [{label:'💗 사랑해',message:'사랑해💗'},{label:'😠 화났어',message:'화났어😠'},{label:'😢 우울해',message:'우울해😢'}].forEach(item=>{
+ [{label:'💗 사랑해',message:'사랑해'},{label:'😠 화났어',message:'화났어'},{label:'😢 우울해',message:'우울해'}].forEach(item=>{
   const b=document.createElement('button');
   b.type='button';b.className='light';b.textContent=item.label;
   b.style.cssText='position:relative;z-index:10000;pointer-events:auto;touch-action:manipulation;min-width:66px;min-height:46px;';
   b.addEventListener('click',ev=>{
    ev.preventDefault();ev.stopPropagation();
    if(!player||dead||cloudMode){menu.remove();return}
-   dogSpeech(item.message);playGreetingSound(item.message);menu.remove();
+   dogSpeech(item.message);spawnGreetingEffect(item.message);playGreetingSound(item.message);menu.remove();
   });
   menu.appendChild(b);
  });
@@ -560,7 +649,7 @@ joyEl.addEventListener('pointerdown',e=>{if(e.target.closest('#jumpButton'))retu
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyPointerId)joyMove(e)});
 function releaseJoy(e){if(e.pointerId!==undefined&&e.pointerId!==joyPointerId)return;joyPointerId=null;joy.x=joy.y=0;stick.style.transform=''}
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>joyEl.addEventListener(ev,releaseJoy));
-function doTapAction(){if(!player||dead||cloudMode||eventActive>0)return;if(player.position.y>.02||jumpV>0)return;rolling=0;jumpV=6.0;jumpTime=0;uprightMode=false;spacePhase=0;toast('폴짝!');tapTime=performance.now()}
+function doTapAction(){if(!player||dead||cloudMode||eventActive>0)return;if(player.position.y>.02||jumpV>0)return;rolling=0;jumpV=6.0;jumpTime=0;uprightMode=false;spacePhase=0;if(onlineSocket?.connected&&onlineJoined)onlineSocket.emit('player:jump');toast('폴짝!');tapTime=performance.now()}
 const jumpButton=document.getElementById('jumpButton');
 jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(e.button===0)doTapAction()});
 jumpButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
@@ -585,7 +674,7 @@ function poop(){
 }
 function poopSpeech(message='냠냠 (우엑)'){if(poopSpeechActive)return;poopSpeechActive=true;let c=document.createElement('canvas');c.width=300;c.height=90;let x=c.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#795b55';x.lineWidth=4;x.beginPath();x.roundRect(5,5,290,70,22);x.fill();x.stroke();x.fillStyle='#61433a';x.font='bold 27px sans-serif';x.textAlign='center';x.fillText(message,150,51);let sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.2,.66,1);sp.position.copy(player.position);sp.position.y+=3.2;scene.add(sp);setTimeout(()=>{scene.remove(sp);poopSpeechActive=false},1800)}
 function eatPoop(g){if(!player||dead||eventActive>0)return;let start=player.position.clone(),dest=g.position.clone();toast('똥을 발견했어요…');let begin=performance.now();function finish(){let elapsed=(performance.now()-begin)/1000;if(elapsed<.75){player.position.lerpVectors(start,dest,Math.min(1,elapsed/.75));player.userData.headPivot.rotation.x=-.35;player.rotation.y=Math.atan2(-(dest.x-start.x),-(dest.z-start.z));requestAnimationFrame(finish)}else{player.userData.headPivot.rotation.x=0;scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g);if(onlineSocket?.connected&&g.userData.poopId)onlineSocket.emit('poop:remove',{id:g.userData.poopId});stats.m=Math.max(0,stats.m-1);moodClock=0;updateBars();poopSpeech('냠냠 (우엑)  기분 -1')}}finish()}
-function becomeSkeleton(){if(!player||skeletonModel)return;let name=player.userData.name||document.getElementById('nickname').value||'친구';let pos=player.position.clone(),rot=player.rotation.y;player.visible=false;skeletonModel=skeletonDog(name);skeletonModel.position.copy(pos);skeletonModel.rotation.y=rot;skeletonModel.scale.setScalar(1/1.5);scene.add(skeletonModel)}
+function becomeSkeleton(){if(!player||skeletonModel)return;let name=player.userData.name||document.getElementById('nickname').value||'친구';let pos=player.position.clone(),rot=player.rotation.y;player.visible=false;skeletonModel=skeletonDog(name);skeletonModel.position.copy(pos);skeletonModel.rotation.y=rot;skeletonModel.scale.setScalar(1.3/3*1.5);scene.add(skeletonModel)}
 function cloudWorld(){document.getElementById('lifespanResult').textContent='내가 키운 나이: '+age+'살';document.getElementById('deathMessageBanner')?.remove();if(skeletonModel){scene.remove(skeletonModel);skeletonModel=null}cloudMode=true;showGameUI(false);if(skeletonModel){skeletonModel.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.28;m.depthWrite=false})}})}if(player){player.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.32; m.depthWrite=false})}})}let cloudGroup=new THREE.Group();cloudGroup.name='cloudworld';
  // Semi-transparent, irregular cloud cover across the live overhead view.
  const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.34,depthWrite:false});
@@ -606,7 +695,7 @@ function cloudWorld(){document.getElementById('lifespanResult').textContent='내
   cloudGroup.add(island);
  }
  scene.add(cloudGroup);scene.userData.cloudGroup=cloudGroup;document.getElementById('cloudScreen').style.display='grid';document.getElementById('cloudScreen').querySelector('h1').textContent=deathTitle||'구름 위에서 잠시 쉬어가요';
- document.getElementById('cloudScreen').querySelector('p').innerHTML=(deathMessage||'아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.')+'<br><br>'}
+ document.getElementById('cloudScreen').querySelector('p').innerHTML=(deathMessage||'아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.')}
 function cameraUpdate(){if(!player)return;let target=player.position.clone().add(new THREE.Vector3(0,1.15,0));if(cloudMode){camera.position.set(0,43,.01);camera.lookAt(0,0,0);camera.up.set(0,0,-1);return}camera.up.set(0,1,0);camera.position.set(target.x+Math.sin(cameraYaw)*cameraDist,target.y+4.1,target.z+Math.cos(cameraYaw)*cameraDist);camera.lookAt(target)}
 let clock=new THREE.Clock(),elapsed=0;function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updateWalkers(dt,t);
 if(player&&!dead&&!cloudMode){
@@ -615,7 +704,7 @@ if(player&&!dead&&!cloudMode){
  if(age!==previousAge){
   setDogAge(player,age);updateAgeStatus();
   if(onlineSocket?.connected)onlineSocket.emit('player:age',{age});
-  if(age===15)die('15살까지 함께했어요','사랑과 정성으로 잘 키우셨습니다. 15년 동안 사랑과 돌봄을 준 당신은 강아지를 사랑하고 키울 자격이 충분한 보호자예요. 함께한 시간은 소중한 추억으로 남을 거예요. 💛');
+  if(age===15)die('15살까지 함께했어요','사랑과 정성으로 잘 키우셨습니다. 정말 잘 키웠어요. 15년 동안 사랑과 돌봄을 준 당신은 강아지를 사랑하고 키울 자격이 충분한 보호자예요. 함께한 시간은 소중한 추억으로 남을 거예요. 💛');
   else if(age===7)toast('🐾 7살이 되었어요. 이제 더 세심한 건강 관리가 필요해요.');
   else if(age===8)toast('🐾 8살이 되었어요. 노화로 이동이 조금 느려져요.');
  }
@@ -753,7 +842,7 @@ if(player&&!dead&&!cloudMode){
   // Send this player's live position to the multiplayer server.
   if(onlineSocket?.connected&&onlineJoined&&performance.now()-lastNetworkSend>=65){
    lastNetworkSend=performance.now();
-   onlineSocket.emit('player:move',{x:player.position.x,z:player.position.z,ry:player.rotation.y});
+   onlineSocket.emit('player:move',{x:player.position.x,y:player.position.y,z:player.position.z,ry:player.rotation.y});
   }
  }
  if(player&&!dead&&!cloudMode&&eventType==='마운틴'&&eventActive<=0){
@@ -769,7 +858,7 @@ others.forEach((o,i)=>{let a=t*o.speed+o.phase;o.d.position.x=o.x+Math.sin(a)*1.
  let ld=Math.hypot(o.d.position.x-.78,o.d.position.z);if(ld<1.8){o.d.position.x*=1.06;o.d.position.z*=1.06;}
  others.forEach((q,j)=>{if(j<=i)return;let sx=o.d.position.x-q.d.position.x,sz=o.d.position.z-q.d.position.z,sd=Math.hypot(sx,sz);if(sd<1.05){let aa=sd>.001?Math.atan2(sz,sx):0;q.d.position.x+=Math.cos(aa)*.55;q.d.position.z+=Math.sin(aa)*.55;}});
  o.d.userData.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+(j%2)*Math.PI+i)*.18);o.d.userData.tail.rotation.z=Math.sin(t*4+i)*.25});
-if(!onlineSocket?.connected)updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));else checkOnlineBallTouches();cameraUpdate();renderer.render(scene,camera)}
+if(!onlineSocket?.connected)updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));updateGreetingEffects(dt);cameraUpdate();renderer.render(scene,camera)}
 loop();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 })();
 </script></body></html>
