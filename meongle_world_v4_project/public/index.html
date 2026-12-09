@@ -60,9 +60,9 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  .meter{margin:2px 0}
  .meterline{font-size:10px;line-height:1.2}.track{height:6px;margin-top:3px}
  #ageStatus{font-size:10px;margin-top:3px}
- #statWarnings{font-size:9px;line-height:1.2}
+ #statWarnings{font-size:9px;line-height:1.2;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;overflow:visible;}
  #actions{right:9px;left:auto;top:160px;bottom:auto;flex-direction:column;align-items:stretch;gap:8px}
- #actions button{font-size:8px;padding:7px 7px;min-width:75px;min-height:29px;border-radius:8px}
+ #actions button{font-size:8.3px;padding:7.15px 7.15px;min-width:75.3px;min-height:29.3px;border-radius:8px}
  #jumpButton{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important;width:54px;height:54px;min-width:54px}
  #jumpButton:active,#jumpButton:focus,#jumpButton:focus-visible{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important}
  #cloudScreen .card p{position:relative;top:auto;left:auto;transform:none;width:90vw;max-height:26vh;overflow:auto;font-size:13px;padding:8px 11px;line-height:1.45;margin:12px 0 0}
@@ -359,12 +359,45 @@ function updateSoccerBall(dt,playerDog,npcDogs){
 }
 
 let onlineSocket=null,onlineId=null,onlineJoined=false,remotePlayers=new Map(),pendingGreetings=new Map(),lastNetworkSend=0;
-if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;if(player&&!dead){onlineSocket.emit('player:join',{name:player.userData.name,breed:document.getElementById('breed').value});onlineJoined=true}});onlineSocket.on('poop:state',data=>{if(!Array.isArray(data))return;for(const g of poopObjects)scene.remove(g);poopObjects=[];data.forEach(p=>addPoopVisual(p.x,p.z,p.id))});
+const ballImpactEffects=[];
+function spawnBallImpact(index,kind='kick'){
+ const b=soccerBalls[index];if(!b)return;
+ const color=kind==='hit'?0xffd45b:0x9ff5ff;
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.045,8,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,depthWrite:false}));
+ ring.position.set(b.group.position.x,.12,b.group.position.z);ring.rotation.x=-Math.PI/2;scene.add(ring);
+ const sparks=[];
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,mesh=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color,transparent:true,opacity:1}));
+  mesh.position.set(b.group.position.x, .18, b.group.position.z);scene.add(mesh);
+  sparks.push({mesh,vx:Math.cos(a)*(1.2+Math.random()*.8),vy:.8+Math.random()*1.1,vz:Math.sin(a)*(1.2+Math.random()*.8)});
+ }
+ ballImpactEffects.push({ring,sparks,age:0,life:.48});
+}
+function updateBallImpactEffects(dt){
+ for(let i=ballImpactEffects.length-1;i>=0;i--){
+  const e=ballImpactEffects[i];e.age+=dt;const p=Math.min(1,e.age/e.life);
+  e.ring.scale.setScalar(.7+p*2.2);e.ring.material.opacity=1-p;
+  for(const q of e.sparks){q.mesh.position.x+=q.vx*dt;q.mesh.position.y+=q.vy*dt;q.mesh.position.z+=q.vz*dt;q.vy-=3.8*dt;q.mesh.material.opacity=1-p}
+  if(p>=1){scene.remove(e.ring);e.ring.geometry.dispose();e.ring.material.dispose();for(const q of e.sparks){scene.remove(q.mesh);q.mesh.geometry.dispose();q.mesh.material.dispose()}ballImpactEffects.splice(i,1)}
+ }
+}
+function joinOnlinePlayer(){
+ if(!onlineSocket?.connected||!player||dead||cloudMode)return;
+ onlineJoined=false;
+ onlineSocket.emit('player:join',{name:player.userData.name,breed:document.getElementById('breed').value});
+}
+if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});
+ onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;onlineJoined=false;if(player&&!dead)joinOnlinePlayer()});
+ onlineSocket.on('disconnect',()=>{onlineJoined=false});
+ onlineSocket.on('player:joined',()=>{onlineJoined=true});
+ onlineSocket.on('player:error',data=>{onlineJoined=false;toast(data?.message||'온라인 입장에 실패했어요')});
+ onlineSocket.on('world:full',data=>{onlineJoined=false;toast(data?.message||'잔디밭이 가득 찼어요')});onlineSocket.on('poop:state',data=>{if(!Array.isArray(data))return;for(const g of poopObjects)scene.remove(g);poopObjects=[];data.forEach(p=>addPoopVisual(p.x,p.z,p.id))});
 onlineSocket.on('poop:add',p=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))addPoopVisual(p.x,p.z,p.id)});
 onlineSocket.on('poop:remove',data=>{const g=poopObjects.find(p=>p.userData.poopId===data?.id);if(g){scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g)}});
 onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);poopObjects=[];toast('청소부가 왔다갑니다')});
-onlineSocket.on('ball:hit',()=>{if(dead||cloudMode)return;stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공에 부딪혔어요! 기분 +2 · 배고픔 -1 · 갈증 -1')});
-onlineSocket.on('ball:kicked',data=>{if(data&&Number.isInteger(data.index)&&soccerBalls[data.index]){const b=soccerBalls[data.index];b.group.position.y=Math.max(.53,b.group.position.y);}});
+onlineSocket.on('ball:hit',data=>{if(Number.isInteger(data?.index))spawnBallImpact(data.index,'hit');if(dead||cloudMode)return;stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공에 부딪혔어요! 기분 +2 · 배고픔 -1 · 갈증 -1')});
+ onlineSocket.on('ball:impact',data=>{if(Number.isInteger(data?.index))spawnBallImpact(data.index,'hit')});
+onlineSocket.on('ball:kicked',data=>{if(data&&Number.isInteger(data.index)&&soccerBalls[data.index]){const b=soccerBalls[data.index];b.group.position.y=Math.max(.53,b.group.position.y);spawnBallImpact(data.index,'kick')}});
 onlineSocket.on('player:greet',data=>{
  if(!data||!data.id||data.id===onlineId)return;
  if(!['사랑해','화났어','우울해'].includes(data.message))return;
@@ -630,7 +663,7 @@ function updateDayNight(dt){
  }
 }
 
-function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){onlineSocket.emit(onlineJoined?'player:reborn':'player:join',{name:n,breed:document.getElementById('breed').value});onlineJoined=true;soccerBalls.forEach(b=>b.velocity.set(0,0,0));}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true)}
+function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined)onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true)}
 document.getElementById('enter').onclick=enter;
 document.getElementById('reborn').onclick=(e)=>{e.preventDefault();e.stopPropagation();Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cloudMode=false;dead=false;if(scene.userData.cloudGroup){scene.remove(scene.userData.cloudGroup);scene.userData.cloudGroup=null}scene.traverse(o=>{if(o.userData.ghostOriginals){o.userData.ghostOriginals.forEach(([m,op,tr])=>{m.transparent=tr;m.opacity=op});delete o.userData.ghostOriginals}});scene.remove(player);if(skeletonModel){scene.remove(skeletonModel);skeletonModel=null}player=null;document.getElementById('cloudScreen').style.display='none';document.getElementById('deathMessageBanner')?.remove();setDefecationVisual(false);showGameUI(true);document.getElementById('join').style.display='grid'};
 // Offline NPC dogs removed: only real online players appear in the park.
@@ -653,12 +686,11 @@ function openGreetingMenu(e){
  if(old){old.remove();return}
  const menu=document.createElement('div');
  menu.id='greetMenu';
- menu.className='panel';
- menu.style.cssText='position:fixed;z-index:9999;pointer-events:auto;display:flex;gap:4px;flex-direction:column;align-items:stretch;width:max-content;max-width:34vw;padding:5px;border-radius:10px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(35,70,40,.10);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:manipulation;';
+ menu.style.cssText='position:fixed;z-index:9999;pointer-events:auto;display:flex;gap:4px;flex-direction:column;align-items:stretch;width:max-content;max-width:34vw;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:manipulation;';
  [{label:'💗 사랑해',message:'사랑해'},{label:'😠 화났어',message:'화났어'},{label:'😢 우울해',message:'우울해'}].forEach(item=>{
   const b=document.createElement('button');
-  b.type='button';b.className='light';b.textContent=item.label;
-  b.style.cssText='position:relative;z-index:10000;pointer-events:auto;touch-action:manipulation;min-width:66px;min-height:30px;padding:4px 6px;font-size:10px;border-radius:7px;white-space:nowrap;';
+  b.type='button';b.textContent=item.label;
+  b.style.cssText='position:relative;z-index:10000;pointer-events:auto;touch-action:manipulation;min-width:66px;min-height:30px;padding:4px 6px;font-size:10px;font-weight:850;color:#fff;background:transparent;border:0;border-radius:0;box-shadow:none;text-shadow:0 1px 4px #263b25,0 0 2px #263b25;white-space:nowrap;';
   b.addEventListener('click',ev=>{
    ev.preventDefault();ev.stopPropagation();
    if(!player||dead||cloudMode){menu.remove();return}
@@ -668,11 +700,10 @@ function openGreetingMenu(e){
  });
  document.body.appendChild(menu);
  const greetRect=greetButton.getBoundingClientRect(),menuRect=menu.getBoundingClientRect();
- // Place it to the right of the greet button; if that would cover another action,
- // shift it slightly upward while staying inside the viewport.
- let left=greetRect.right+8;
- const actionRect=document.getElementById('actions').getBoundingClientRect();
- if(left+menuRect.width>innerWidth-6) left=Math.max(6,actionRect.left-menuRect.width-8);
+ // Place the transparent choice buttons to the left of the greet button.
+ let left=greetRect.left-menuRect.width-8;
+ if(left<6) left=greetRect.right+8;
+ if(left+menuRect.width>innerWidth-6) left=innerWidth-menuRect.width-6;
  let top=greetRect.top+(greetRect.height-menuRect.height)/2;
  if(top+menuRect.height>innerHeight-8)top=innerHeight-menuRect.height-8;
  if(top<8)top=8;
@@ -945,7 +976,7 @@ others.forEach((o,i)=>{let a=t*o.speed+o.phase;o.d.position.x=o.x+Math.sin(a)*1.
  let ld=Math.hypot(o.d.position.x-.78,o.d.position.z);if(ld<1.8){o.d.position.x*=1.06;o.d.position.z*=1.06;}
  others.forEach((q,j)=>{if(j<=i)return;let sx=o.d.position.x-q.d.position.x,sz=o.d.position.z-q.d.position.z,sd=Math.hypot(sx,sz);if(sd<1.05){let aa=sd>.001?Math.atan2(sz,sx):0;q.d.position.x+=Math.cos(aa)*.55;q.d.position.z+=Math.sin(aa)*.55;}});
  o.d.userData.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+(j%2)*Math.PI+i)*.18);o.d.userData.tail.rotation.z=Math.sin(t*4+i)*.25});
-if(!(onlineSocket?.connected&&onlineJoined))updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));updateGreetingEffects(dt);cameraUpdate();renderer.render(scene,camera)}
+if(!(onlineSocket?.connected&&onlineJoined))updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));updateGreetingEffects(dt);updateBallImpactEffects(dt);cameraUpdate();renderer.render(scene,camera)}
 loop();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 })();
 </script></body></html>
