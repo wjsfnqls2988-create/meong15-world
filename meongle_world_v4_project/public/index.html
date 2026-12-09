@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>멍글멍글 월드</title>
+<title>멍멍이 15살까지 키우기</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#bfe6ae;color:#28432c;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block}
@@ -62,8 +62,8 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 <div id="game"></div>
 <div id="top" class="panel">🐾 강아지 15살까지 키우기<small>생명은 소중히 다뤄요</small></div>
 <div id="players" class="panel">🌱 함께 있는 강아지 <b id="count">0</b></div>
-<div id="desktopHint">WASD / 방향키 이동 · 스페이스 또는 조이스틱 가운데 버튼: 점프·자세 변경</div>
-<div id="joystick"><div id="stick"></div><button id="jumpButton" type="button" aria-label="점프 및 자세 변경">↑</button></div>
+<div id="desktopHint">WASD / 방향키 이동 · 스페이스 또는 점프 버튼: 한 번 점프</div>
+<div id="joystick"><div id="stick"></div><button id="jumpButton" type="button" aria-label="점프">↑</button></div>
 <div id="actions"><button id="greet">👋 인사하기</button><button class="light" id="eat">🍖 밥먹기</button><button class="light" id="drink">💧 물먹기</button></div>
 <div id="meters" class="panel">
  <div class="meter"><div class="meterline"><span>🍖 배고픔</span><b id="hungerN">10</b></div><div class="track"><div class="fill" id="hunger"></div></div></div>
@@ -73,7 +73,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  <div id="ageStatus">🐾 0살</div>
 </div>
 <div id="toast"></div>
-<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">밥과 물을 주기적으로 먹어줍니다. 그렇다고 너무 많이 먹으면 안돼요! 기분은 인사를 통해 올릴 수 있어요! 셋 중 하나라도 0이 되면 강아지는 죽어요. 바닥에 있는 똥은 클릭해서 치워주세요. 공을 갖고 놀면 기분이 좋아져요. 다른 강아지와 인사하며 행복하게 오래 살아봅시다!</p>
+<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">밥과 물을 챙겨 먹고, 네 방향에 놓인 훈련 점프대를 뛰어넘어 보세요! 울타리 하나를 넘을 때마다 기분 +1, 배고픔 -1, 갈증 -1이 적용돼요. 인사하기는 감정을 전하는 메시지예요. 사랑해·화났어·우울해로 마음을 표현해 보세요. 세 가지 상태 중 하나라도 0이 되면 강아지가 위험해져요. 바닥의 똥은 클릭해 치우고, 축구공도 함께 즐겨보세요!</p>
 <label>닉네임</label><input id="nickname" maxlength="8" minlength="1" value="바니">
 <label>강아지 선택</label><select id="breed"><option value="maltipoo">말티푸</option><option value="poodle">푸들</option><option value="maltese">말티즈</option><option value="shihtzu">시츄</option><option value="bulldog">불독</option><option value="pom">포메라니안</option><option value="dachshund">닥스훈트</option></select>
 <button id="enter">잔디밭 입장하기 🌿</button><p class="note">현재는 플레이 테스트용 시제품입니다. 다른 기기의 실제 플레이어와 만나려면 온라인 서버 연결이 추가로 필요합니다.</p></div></div>
@@ -140,10 +140,65 @@ for(let i=0;i<28;i++)makeWalker(i);
 function updateWalkers(dt,t){/* 주민은 마을 풍경처럼 제자리에 서 있어요. */}
 
 
-for(let i=0;i<115;i++){let x=(Math.random()-.5)*42,z=(Math.random()-.5)*42;if(Math.hypot(x,z)<5)continue;let f=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.22,5),M(0x398c4b));stem.position.y=.11;f.add(stem);for(let j=0;j<5;j++){let p=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),M([0xffe28a,0xffffff,0xffa9c8,0xc4a8f4][i%4]));let a=j/5*Math.PI*2;p.position.set(Math.cos(a)*.09,.23,Math.sin(a)*.09);f.add(p)}f.position.set(x,0,z);scene.add(f)}
+
+// Four low agility-jump hurdles placed to the north, south, east and west.
+function makeTrainingHurdle(x,z,rotation,label,color){
+ const g=new THREE.Group(),postMat=M(color),barMat=M(color),footMat=M(0xf5e9b7);
+ for(const side of [-1,1]){
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.10,.13,.62,12),postMat);
+  post.position.set(side*1.12,.31,0);post.castShadow=true;g.add(post);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.58,.10,.30),footMat);
+  foot.position.set(side*1.12,.07,0);g.add(foot);
+ }
+ const rail=new THREE.Mesh(new THREE.BoxGeometry(2.35,.11,.16),barMat);
+ rail.position.y=.49;rail.castShadow=true;g.add(rail);
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.35,.035,.17),M(0xffffff));stripe.position.y=.55;g.add(stripe);
+ g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
+ return {group:g,x,z,rotation,label};
+}
+const trainingHurdles=[];
+const hurdleColors=[0xf2c52f,0xe84b3c,0x2878e8,0xf28c28]; // yellow, red, blue, orange
+const hurdleColorNames=['노랑','빨강','파랑','주황'];
+for(let i=0;i<4;i++){
+ const offset=(i-1.5)*2.8;
+ trainingHurdles.push(makeTrainingHurdle(0,-8+offset,0,'북쪽 '+hurdleColorNames[i],hurdleColors[i]));
+ trainingHurdles.push(makeTrainingHurdle(0,8+offset,0,'남쪽 '+hurdleColorNames[i],hurdleColors[i]));
+ trainingHurdles.push(makeTrainingHurdle(8+offset,0,Math.PI/2,'동쪽 '+hurdleColorNames[i],hurdleColors[i]));
+ trainingHurdles.push(makeTrainingHurdle(-8+offset,0,Math.PI/2,'서쪽 '+hurdleColorNames[i],hurdleColors[i]));
+}
+
+const flowerPositions=[];
+for(let i=0;i<115;i++){let x=(Math.random()-.5)*42,z=(Math.random()-.5)*42;if(Math.hypot(x,z)<5)continue;let f=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.22,5),M(0x398c4b));stem.position.y=.11;f.add(stem);for(let j=0;j<5;j++){let p=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),M([0xffe28a,0xffffff,0xffa9c8,0xc4a8f4][i%4]));let a=j/5*Math.PI*2;p.position.set(Math.cos(a)*.09,.23,Math.sin(a)*.09);f.add(p)}f.position.set(x,0,z);scene.add(f);flowerPositions.push({x,z})}
 // bowls, food/water are simple visible 3D objects
 function bowl(x,z,color,food){let g=new THREE.Group(),base=new THREE.Mesh(new THREE.CylinderGeometry(.58,.48,.18,24),M(color));base.position.y=.12;base.castShadow=true;g.add(base);let rim=new THREE.Mesh(new THREE.TorusGeometry(.48,.09,8,24),M(0xffffff));rim.rotation.x=Math.PI/2;rim.position.y=.22;g.add(rim);if(food){for(let i=0;i<5;i++){let nug=new THREE.Mesh(new THREE.SphereGeometry(.10,10,8),M(0x8b5835));nug.position.set((Math.random()-.5)*.45,.25,(Math.random()-.5)*.4);g.add(nug)}}else{let water=new THREE.Mesh(new THREE.CircleGeometry(.39,20),M(0x75d6ed));water.rotation.x=-Math.PI/2;water.position.y=.22;g.add(water)}g.position.set(x,0,z);scene.add(g);return g}
-let foodBowl=bowl(-8,1,0xe9a44f,true),waterBowl=bowl(8,1,0x65c6df,false);
+// Place three food bowls and three water bowls in open areas, away from flowers and training hurdles.
+function findOpenBowlSpot(used){
+ for(let attempt=0;attempt<1800;attempt++){
+  const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34;
+  if(Math.hypot(x-.78,z)<3.2)continue; // central lamp
+  if(flowerPositions.some(f=>Math.hypot(x-f.x,z-f.z)<1.55))continue;
+  if(trainingHurdles.some(h=>{
+   const local=new THREE.Vector3(x-h.x,0,z-h.z).applyAxisAngle(new THREE.Vector3(0,1,0),-h.rotation);
+   return Math.abs(local.x)<2.0&&Math.abs(local.z)<1.35;
+  }))continue;
+  if(used.some(p=>Math.hypot(x-p.x,z-p.z)<5.8))continue;
+  return {x,z};
+ }
+ return null;
+}
+const usedBowlSpots=[],foodBowls=[],waterBowls=[];
+for(let i=0;i<3;i++){
+ let spot=findOpenBowlSpot(usedBowlSpots);
+ if(!spot)spot={x:-15+i*7,z:14};
+ usedBowlSpots.push(spot);foodBowls.push(bowl(spot.x,spot.z,0xe9a44f,true));
+}
+for(let i=0;i<3;i++){
+ let spot=findOpenBowlSpot(usedBowlSpots);
+ if(!spot)spot={x:15-i*7,z:-14};
+ usedBowlSpots.push(spot);waterBowls.push(bowl(spot.x,spot.z,0x65c6df,false));
+}
+const foodBowl=foodBowls[0],waterBowl=waterBowls[0];
+function nearAnyBowl(list){return player&&list.some(b=>player.position.distanceTo(b.position)<2.8)}
 function dog(type,name){
  let g=new THREE.Group();const colors={maltipoo:0xf0d7ad,poodle:0xc98950,maltese:0xfffdf5,shihtzu:0xfffdf7,bulldog:0x92979b,pom:0xfffdf7,dachshund:0x68400f};let fur=M(colors[type]||0xf0d7ad),cream=M(type==='dachshund'?0x9b5b18:(type==='maltese'||type==='shihtzu'||type==='bulldog'||type==='pom'?0xfffdf5:0xffefdb)),black=M(0x171513),white=M(0xffffff),patch=M(type==='bulldog'?0x646b70:type==='dachshund'?0x3b291b:0xa96f4e),pink=M(0xf08aa9);
  function ball(parent,m,scale,pos){let o=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),m);o.scale.set(...scale);o.position.set(...pos);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -226,12 +281,22 @@ function skeletonDog(name){
  g.userData={skeleton:true};return g;
 }
 function makeSoccerBall(x=0,z=5,vx=2.6,vz=-1.7){
- let group=new THREE.Group(),whiteBall=M(0xf7f7f2),blackBall=M(0x20252b);
- let core=new THREE.Mesh(new THREE.SphereGeometry(.52,28,20),whiteBall);core.castShadow=true;core.receiveShadow=true;group.add(core);
- for(let i=0;i<12;i++){let phi=Math.acos(1-2*(i+.5)/12),theta=i*2.399963;let normal=new THREE.Vector3(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));let panel=new THREE.Mesh(new THREE.CircleGeometry(.145,5),blackBall);panel.position.copy(normal.clone().multiplyScalar(.505));panel.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);group.add(panel)}
+ let group=new THREE.Group();
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#f8f8f5';ctx.fillRect(0,0,512,256);
+ // Classic football look: repeating black pentagon-like patches on a white surface.
+ for(let row=0;row<4;row++)for(let col=0;col<8;col++){
+  const cx=col*72+(row%2)*36+18,cy=row*72+20;
+  ctx.beginPath();
+  for(let k=0;k<5;k++){const a=-Math.PI/2+k*Math.PI*2/5;const px=cx+22*Math.cos(a),py=cy+22*Math.sin(a);if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}
+  ctx.closePath();ctx.fillStyle='#17191d';ctx.fill();
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const material=new THREE.MeshStandardMaterial({map:texture,roughness:.78});
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.52,40,28),material);core.castShadow=true;core.receiveShadow=true;group.add(core);
  group.position.set(x,.53,z);scene.add(group);return {group,velocity:new THREE.Vector3(vx,3.8,vz),radius:.53,lastPlayerTouch:0};
 }
-const soccerBalls=[makeSoccerBall(0,5,2.6,-1.7),makeSoccerBall(-5,-2,-2.8,1.8),makeSoccerBall(6,1,1.9,2.4),makeSoccerBall(2,-7,-1.8,-2.2)];
+const soccerBalls=[makeSoccerBall(0,5,2.6,-1.7),makeSoccerBall(-5,-2,-2.8,1.8),makeSoccerBall(6,1,1.9,2.4),makeSoccerBall(2,-7,-1.8,-2.2),makeSoccerBall(-10,4,2.1,1.6),makeSoccerBall(10,-4,-2.2,-1.5)];
 const soccerBall=soccerBalls[0];
 function updateSoccerBall(dt,playerDog,npcDogs){
  for(const b of soccerBalls){
@@ -246,7 +311,7 @@ function updateSoccerBall(dt,playerDog,npcDogs){
  let speed=Math.hypot(v.x,v.z),kick=Math.max(3.1,speed*.55+2.2);
  p.x=d.position.x+nx*1.12;p.z=d.position.z+nz*1.12;v.x=nx*kick;v.z=nz*kick;v.y=Math.max(v.y,3.6+Math.min(2,speed*.25));
  if(d===playerDog&&performance.now()-b.lastPlayerTouch>950&&!dead){
-  b.lastPlayerTouch=performance.now();stats.m=Math.min(10,stats.m+1);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공을 찼어요! 기분 +1 · 배고픔 -1 · 갈증 -1');
+  b.lastPlayerTouch=performance.now();stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);updateBars();toast('⚽ 공을 찼어요! 기분 +2 · 배고픔 -1 · 갈증 -1');
  }
  }}
  let speed=Math.hypot(v.x,v.z);if(speed>.08){let axis=new THREE.Vector3(v.z,0,-v.x).normalize();b.group.rotateOnWorldAxis(axis,speed*dt/b.radius)}
@@ -254,7 +319,10 @@ function updateSoccerBall(dt,playerDog,npcDogs){
 }
 
 let onlineSocket=null,onlineId=null,onlineJoined=false,remotePlayers=new Map(),lastNetworkSend=0;
-if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;if(player&&!dead){onlineSocket.emit('player:join',{name:player.userData.name,breed:document.getElementById('breed').value});onlineJoined=true}});onlineSocket.on('world:snapshot',data=>{if(!data||!Array.isArray(data.players))return;document.getElementById('count').textContent=data.count??data.players.length;if(Array.isArray(data.balls)){data.balls.forEach((b,i)=>{if(soccerBalls[i]){soccerBalls[i].group.position.set(b.x,b.y,b.z);soccerBalls[i].velocity.set(b.vx,b.vy,b.vz)}})}else if(data.ball){soccerBall.group.position.set(data.ball.x,data.ball.y,data.ball.z);soccerBall.velocity.set(data.ball.vx,data.ball.vy,data.ball.vz)}const seen=new Set();for(const rp of data.players){if(rp.id===onlineId)continue;seen.add(rp.id);let entry=remotePlayers.get(rp.id);if(!entry){let model=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');scene.add(model);entry={d:model,skeleton:!!rp.dead};remotePlayers.set(rp.id,entry)}else if(!!rp.dead!==entry.skeleton){scene.remove(entry.d);entry.d=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');entry.skeleton=!!rp.dead;scene.add(entry.d)}entry.d.position.set(rp.x||0,0,rp.z||0);entry.d.rotation.y=rp.ry||0;if(!rp.dead&&entry.d.userData.age!==rp.age){setDogAge(entry.d,rp.age||0)}}for(const [id,entry] of remotePlayers){if(!seen.has(id)){scene.remove(entry.d);remotePlayers.delete(id)}}});}
+if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;if(player&&!dead){onlineSocket.emit('player:join',{name:player.userData.name,breed:document.getElementById('breed').value});onlineJoined=true}});onlineSocket.on('poop:state',data=>{if(!Array.isArray(data))return;for(const g of poopObjects)scene.remove(g);poopObjects=[];data.forEach(p=>addPoopVisual(p.x,p.z,p.id))});
+onlineSocket.on('poop:add',p=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))addPoopVisual(p.x,p.z,p.id)});
+onlineSocket.on('poop:remove',data=>{const g=poopObjects.find(p=>p.userData.poopId===data?.id);if(g){scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g)}});
+onlineSocket.on('poop:cleaned',()=>{for(const g of poopObjects)scene.remove(g);poopObjects=[];toast('청소부가 왔다갑니다')});onlineSocket.on('world:snapshot',data=>{if(!data||!Array.isArray(data.players))return;document.getElementById('count').textContent=(data.count??data.players.length)+'/100';if(Array.isArray(data.balls)){data.balls.forEach((b,i)=>{if(soccerBalls[i]){soccerBalls[i].group.position.set(b.x,b.y,b.z);soccerBalls[i].velocity.set(b.vx,b.vy,b.vz)}})}else if(data.ball){soccerBall.group.position.set(data.ball.x,data.ball.y,data.ball.z);soccerBall.velocity.set(data.ball.vx,data.ball.vy,data.ball.vz)}const seen=new Set();for(const rp of data.players){if(rp.id===onlineId)continue;seen.add(rp.id);let entry=remotePlayers.get(rp.id);if(!entry){let model=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');scene.add(model);entry={d:model,skeleton:!!rp.dead};remotePlayers.set(rp.id,entry)}else if(!!rp.dead!==entry.skeleton){scene.remove(entry.d);entry.d=rp.dead?skeletonDog(rp.name||'친구'):dog(rp.breed||'maltipoo',rp.name||'친구');entry.skeleton=!!rp.dead;scene.add(entry.d)}entry.d.position.set(rp.x||0,0,rp.z||0);entry.d.rotation.y=rp.ry||0;if(!rp.dead&&entry.d.userData.age!==rp.age){setDogAge(entry.d,rp.age||0)}}for(const [id,entry] of remotePlayers){if(!seen.has(id)){scene.remove(entry.d);remotePlayers.delete(id)}}});}
 function checkOnlineBallTouches(){
  if(!onlineSocket?.connected||!player||dead||cloudMode)return;
  const now=performance.now();
@@ -262,8 +330,8 @@ function checkOnlineBallTouches(){
   const dx=b.group.position.x-player.position.x,dz=b.group.position.z-player.position.z;
   if(Math.hypot(dx,dz)<1.12&&now-(b.lastPlayerTouch||0)>950){
    b.lastPlayerTouch=now;
-   stats.m=Math.min(10,stats.m+1);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);
-   updateBars();toast('⚽ 공을 찼어요! 기분 +1 · 배고픔 -1 · 갈증 -1');
+   stats.m=Math.min(10,stats.m+2);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);
+   updateBars();toast('⚽ 공을 찼어요! 기분 +2 · 배고픔 -1 · 갈증 -1');
   }
  }
 }
@@ -404,8 +472,8 @@ function showGameUI(show){['top','players','meters','joystick','desktopHint'].fo
 showGameUI(false);
 function near(obj){return player&&player.position.distanceTo(obj.position)<2.8}
 function adjustStat(k){if(stats[k]<10){stats[k]=Math.min(10,stats[k]+1);updateBars();toast(k==='h'?'냠냠! 배고픔 +1 🍖':'꿀꺽! 갈증 +1 💧')}else toast('이미 충분해요!')}
-document.getElementById('eat').onclick=()=>{if(!player||dead||eventActive>0)return;if(!near(foodBowl)){toast('밥그릇 가까이 이동해 주세요');return}if(stats.h>=10){die('너무 많이 먹어 배가 빵빵해졌어요','밥은 조금씩 적당히 먹어야 해요. 건강한 식사량을 지켜주세요.','overeating');return}adjustStat('h')};
-document.getElementById('drink').onclick=()=>{if(!player||dead||eventActive>0)return;if(!near(waterBowl)){toast('물그릇 가까이 이동해 주세요');return}if(stats.t>=10){die('물을 너무 많이 마셨어요','이런...수분량이 너무 많아요','overhydration');return}adjustStat('t')};
+document.getElementById('eat').onclick=()=>{if(!player||dead||eventActive>0)return;if(!nearAnyBowl(foodBowls)){toast('밥그릇 가까이 이동해 주세요');return}if(stats.h>=10){die('너무 많이 먹어 배가 빵빵해졌어요','밥은 조금씩 적당히 먹어야 해요. 건강한 식사량을 지켜주세요.','overeating');return}adjustStat('h')};
+document.getElementById('drink').onclick=()=>{if(!player||dead||eventActive>0)return;if(!nearAnyBowl(waterBowls)){toast('물그릇 가까이 이동해 주세요');return}if(stats.t>=10){die('물을 너무 많이 마셨어요','이런...수분량이 너무 많아요','overhydration');return}adjustStat('t')};
 function openGreetingMenu(e){
  if(e){e.preventDefault();e.stopPropagation()}
  if(!player||dead||cloudMode)return;
@@ -415,15 +483,14 @@ function openGreetingMenu(e){
  menu.id='greetMenu';
  menu.className='panel';
  menu.style.cssText='position:fixed;z-index:9999;pointer-events:auto;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw;padding:12px;touch-action:manipulation;';
- ['멍멍','으르릉','히잉','끄응','헥헥'].forEach(s=>{
+ [{label:'💗 사랑해',message:'사랑해'},{label:'😠 화났어',message:'화났어'},{label:'😢 우울해',message:'우울해'}].forEach(item=>{
   const b=document.createElement('button');
-  b.type='button';b.className='light';b.textContent=s;
+  b.type='button';b.className='light';b.textContent=item.label;
   b.style.cssText='position:relative;z-index:10000;pointer-events:auto;touch-action:manipulation;min-width:66px;min-height:46px;';
   b.addEventListener('click',ev=>{
    ev.preventDefault();ev.stopPropagation();
    if(!player||dead||cloudMode){menu.remove();return}
-   stats.m=Math.min(10,stats.m+1);moodClock=0;updateBars();
-   dogSpeech(s);playGreetingSound(s);menu.remove();
+   dogSpeech(item.message);playGreetingSound(item.message);menu.remove();
   });
   menu.appendChild(b);
  });
@@ -437,7 +504,7 @@ greetButton.addEventListener('pointerup',e=>{
 
 function setKey(k,v){keys[k]=v}addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(e.code==='Space'){e.preventDefault();if(!e.repeat)doTapAction()}keys[k]=true;if(k.startsWith('arrow'))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let joyEl=document.getElementById('joystick'),stick=document.getElementById('stick');function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=43;if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}joyEl.addEventListener('pointerdown',e=>{joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.buttons)joyMove(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>joyEl.addEventListener(ev,()=>{joy.x=joy.y=0;stick.style.transform=''}));
-function doTapAction(){if(!player||dead||cloudMode||eventActive>0)return;if(player.position.y>.02||jumpV>0)return;rolling=0;if(spacePhase===0){jumpV=5.4;jumpTime=0;spacePhase=1;toast('폴짝!')}else if(spacePhase===1){uprightMode=true;spacePhase=2;toast('두 발로 서서 걸어요!')}else{uprightMode=false;spacePhase=0;toast('네 발로 돌아왔어요')}tapTime=performance.now()} 
+function doTapAction(){if(!player||dead||cloudMode||eventActive>0)return;if(player.position.y>.02||jumpV>0)return;rolling=0;jumpV=6.0;jumpTime=0;uprightMode=false;spacePhase=0;toast('폴짝!');tapTime=performance.now()} 
 const jumpButton=document.getElementById('jumpButton');
 jumpButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();});
 jumpButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();doTapAction()});
@@ -448,9 +515,20 @@ renderer.domElement.addEventListener('pointerdown',e=>{pointer.x=(e.clientX/inne
 renderer.domElement.addEventListener('pointermove',e=>{if(drag){cameraYaw-=(e.clientX-lastX)*.005;lastX=e.clientX}});renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('wheel',e=>{cameraDist=Math.max(6,Math.min(15,cameraDist+e.deltaY*.01))},{passive:true});
 function eventStart(){let events=['배변보기','하울링','몸털기','마운틴'];eventType=events[Math.floor(Math.random()*events.length)];if(eventType==='마운틴'){eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;toast('🐾 친구 강아지 곁에 잠시 머물러 보세요')}else{eventActive=eventType==='배변보기'?3.8:2.3;toast(({배변보기:'💩 배변 중…',하울링:'🐺 아우우~ 하울링!',몸털기:'💦 몸을 부르르 털어요!'})[eventType])}}
 let poopObjects=[];
-function poop(){let g=new THREE.Group(),m=M(0x80502d);for(let i=0;i<3;i++){let s=new THREE.Mesh(new THREE.SphereGeometry(.12-i*.018,10,8),m);s.position.set((i%2)*.08,.09+i*.08,0);s.castShadow=true;g.add(s)}g.position.copy(player.position);g.position.x+=Math.sin(player.rotation.y)*.78;g.position.z+=Math.cos(player.rotation.y)*.78;g.userData.isPoop=true;scene.add(g);poopObjects.push(g)}
+function addPoopVisual(x,z,id){
+ if(poopObjects.some(p=>p.userData.poopId===id))return;
+ let g=new THREE.Group(),m=M(0x80502d);
+ for(let i=0;i<3;i++){let s=new THREE.Mesh(new THREE.SphereGeometry(.12-i*.018,10,8),m);s.position.set((i%2)*.08,.09+i*.08,0);s.castShadow=true;g.add(s)}
+ g.position.set(x,0,z);g.userData.isPoop=true;g.userData.poopId=id;scene.add(g);poopObjects.push(g);
+}
+function poop(){
+ if(!player)return;
+ const x=player.position.x+Math.sin(player.rotation.y)*.78,z=player.position.z+Math.cos(player.rotation.y)*.78;
+ if(onlineSocket?.connected&&onlineJoined)onlineSocket.emit('poop:create',{x,z});
+ else addPoopVisual(x,z,'local-'+Date.now()+'-'+Math.random());
+}
 function poopSpeech(message='냠냠 (우엑)'){if(poopSpeechActive)return;poopSpeechActive=true;let c=document.createElement('canvas');c.width=300;c.height=90;let x=c.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#795b55';x.lineWidth=4;x.beginPath();x.roundRect(5,5,290,70,22);x.fill();x.stroke();x.fillStyle='#61433a';x.font='bold 27px sans-serif';x.textAlign='center';x.fillText(message,150,51);let sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.2,.66,1);sp.position.copy(player.position);sp.position.y+=3.2;scene.add(sp);setTimeout(()=>{scene.remove(sp);poopSpeechActive=false},1800)}
-function eatPoop(g){if(!player||dead||eventActive>0)return;let start=player.position.clone(),dest=g.position.clone();toast('똥을 발견했어요…');let begin=performance.now();function finish(){let elapsed=(performance.now()-begin)/1000;if(elapsed<.75){player.position.lerpVectors(start,dest,Math.min(1,elapsed/.75));player.userData.headPivot.rotation.x=-.35;player.rotation.y=Math.atan2(-(dest.x-start.x),-(dest.z-start.z));requestAnimationFrame(finish)}else{player.userData.headPivot.rotation.x=0;scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g);stats.m=Math.max(0,stats.m-1);moodClock=0;updateBars();poopSpeech('냠냠 (우엑)  기분 -1')}}finish()}
+function eatPoop(g){if(!player||dead||eventActive>0)return;let start=player.position.clone(),dest=g.position.clone();toast('똥을 발견했어요…');let begin=performance.now();function finish(){let elapsed=(performance.now()-begin)/1000;if(elapsed<.75){player.position.lerpVectors(start,dest,Math.min(1,elapsed/.75));player.userData.headPivot.rotation.x=-.35;player.rotation.y=Math.atan2(-(dest.x-start.x),-(dest.z-start.z));requestAnimationFrame(finish)}else{player.userData.headPivot.rotation.x=0;scene.remove(g);poopObjects=poopObjects.filter(p=>p!==g);if(onlineSocket?.connected&&g.userData.poopId)onlineSocket.emit('poop:remove',{id:g.userData.poopId});stats.m=Math.max(0,stats.m-1);moodClock=0;updateBars();poopSpeech('냠냠 (우엑)  기분 -1')}}finish()}
 function becomeSkeleton(){if(!player||skeletonModel)return;let name=player.userData.name||document.getElementById('nickname').value||'친구';let pos=player.position.clone(),rot=player.rotation.y;player.visible=false;skeletonModel=skeletonDog(name);skeletonModel.position.copy(pos);skeletonModel.rotation.y=rot;skeletonModel.scale.setScalar(1/1.5);scene.add(skeletonModel)}
 function cloudWorld(){document.getElementById('deathMessageBanner')?.remove();cloudMode=true;showGameUI(false);if(skeletonModel){skeletonModel.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.28;m.depthWrite=false})}})}if(player){player.traverse(o=>{if(o.material){let mats=Array.isArray(o.material)?o.material:[o.material];o.userData.ghostOriginals=mats.map(m=>[m,m.opacity,m.transparent]);mats.forEach(m=>{m.transparent=true;m.opacity=.32; m.depthWrite=false})}})}let cloudGroup=new THREE.Group();cloudGroup.name='cloudworld';
  // Semi-transparent, irregular cloud cover across the live overhead view.
@@ -498,7 +576,7 @@ if(player&&!dead&&!cloudMode){
  if(!dead){
  let fx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,fy=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;
  let moving=(Math.abs(fx)+Math.abs(fy)>.12);
- if(eventActive<=0&&rolling<=0&&moving){let dir=new THREE.Vector3(fx,0,-fy).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw);const breed=document.getElementById('breed').value;
+ if(eventActive<=0&&rolling<=0&&moving){const moveStart=player.position.clone();let dir=new THREE.Vector3(fx,0,-fy).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw);const breed=document.getElementById('breed').value;
  let breedSpeed=4.1+(breed==='poodle'?0.9:breed==='shihtzu'?-1.5:0)-(age>=8?3:0);
  breedSpeed=Math.max(.75,breedSpeed);
  player.position.addScaledVector(dir,dt*breedSpeed);player.position.x=THREE.MathUtils.clamp(player.position.x,-19,19);player.position.z=THREE.MathUtils.clamp(player.position.z,-19,19);
@@ -507,6 +585,15 @@ if(player&&!dead&&!cloudMode){
  if(lampDist<1.65){const a=lampDist>.001?Math.atan2(player.position.z,player.position.x-.78):Math.PI/2;player.position.x=.78+Math.cos(a)*1.65;player.position.z=Math.sin(a)*1.65;}
  for(const o of others){const dx=player.position.x-o.d.position.x,dz=player.position.z-o.d.position.z,dist=Math.hypot(dx,dz);if(dist<1.05){const a=dist>.001?Math.atan2(dz,dx):0;player.position.x=o.d.position.x+Math.cos(a)*1.05;player.position.z=o.d.position.z+Math.sin(a)*1.05;}}
  for(const r of remotePlayers.values()){const dx=player.position.x-r.d.position.x,dz=player.position.z-r.d.position.z,dist=Math.hypot(dx,dz);if(dist<1.05){const a=dist>.001?Math.atan2(dz,dx):0;player.position.x=r.d.position.x+Math.cos(a)*1.05;player.position.z=r.d.position.z+Math.sin(a)*1.05;}}
+ // Hurdles block grounded dogs; jumping high enough allows a clean crossing.
+ if(player.position.y<.62){
+  let hitHurdle=false;
+  for(const h of trainingHurdles){
+   const local=new THREE.Vector3(player.position.x-h.x,0,player.position.z-h.z).applyAxisAngle(new THREE.Vector3(0,1,0),-h.rotation);
+   if(Math.abs(local.x)<1.34&&Math.abs(local.z)<.58){hitHurdle=true;break;}
+  }
+  if(hitHurdle){player.position.x=moveStart.x;player.position.z=moveStart.z;}
+ }
  // Dog model's local face points toward -Z; W moves forward and camera sees the back.
  player.rotation.y=Math.atan2(-dir.x,-dir.z)}
  if(eventActive>0){eventActive-=dt;let u=eventActive;if(eventType==='하울링'){player.userData.headPivot.position.y=player.userData.baseHeadY+.48;player.userData.headPivot.rotation.x=-.24}
@@ -569,7 +656,36 @@ if(player&&!dead&&!cloudMode){
  }
  if(rolling>0){rolling-=dt;player.rotation.x=Math.sin((1.15-rolling)/1.15*Math.PI*2)*.95;player.position.y=Math.max(0,Math.sin((1.15-rolling)/1.15*Math.PI)*.18);if(rolling<=0){player.rotation.x=0;player.position.y=0}}
  else if(jumpV>0||player.position.y>0){jumpV-=dt*18;player.position.y=Math.max(0,player.position.y+jumpV*dt);if(player.position.y===0)jumpV=0}
+ // Reward a completed jump over each hurdle once per crossing.
+ if(!player.userData.hurdlePrev)player.userData.hurdlePrev=player.position.clone();
+ if(!player.userData.hurdleCooldowns)player.userData.hurdleCooldowns=trainingHurdles.map(()=>0);
+ trainingHurdles.forEach((h,i)=>{
+  player.userData.hurdleCooldowns[i]=Math.max(0,player.userData.hurdleCooldowns[i]-dt);
+  const prev=player.userData.hurdlePrev;
+  const alongNow=(h.rotation===0?player.position.z-h.z:player.position.x-h.x);
+  const alongPrev=(h.rotation===0?prev.z-h.z:prev.x-h.x);
+  const crossed=(alongPrev===0||alongNow===0||alongPrev*alongNow<0)&&Math.abs(alongNow-alongPrev)>.001;
+  if(crossed&&player.userData.hurdleCooldowns[i]<=0){
+   // Check the exact point where the dog's movement segment crosses the hurdle.
+   const f=Math.max(0,Math.min(1,-alongPrev/(alongNow-alongPrev)));
+   const across=(h.rotation===0
+    ?Math.abs((prev.x+(player.position.x-prev.x)*f)-h.x)
+    :Math.abs((prev.z+(player.position.z-prev.z)*f)-h.z));
+   const height=prev.y+(player.position.y-prev.y)*f;
+   if(across<1.35&&height>.28){
+    stats.m=Math.min(10,stats.m+1);stats.h=Math.max(0,stats.h-1);stats.t=Math.max(0,stats.t-1);
+    moodClock=0;player.userData.hurdleCooldowns[i]=1.25;updateBars();
+    toast('점프 성공! 기분 +1 · 배고픔 -1 · 갈증 -1');
+   }
+  }
+ });
+ player.userData.hurdlePrev.copy(player.position);
  if(eventActive<=0&&eventType!=='마운틴'){eventTimer-=dt;if(eventTimer<=0)eventStart()}
+  // Send this player's live position to the multiplayer server.
+  if(onlineSocket?.connected&&onlineJoined&&performance.now()-lastNetworkSend>=65){
+   lastNetworkSend=performance.now();
+   onlineSocket.emit('player:move',{x:player.position.x,z:player.position.z,ry:player.rotation.y});
+  }
  }
  if(player&&!dead&&!cloudMode&&eventType==='마운틴'&&eventActive<=0){
    let close=null,best=1.55;
