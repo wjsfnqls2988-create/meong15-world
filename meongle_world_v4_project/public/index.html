@@ -648,7 +648,7 @@ function headPuff(){if(!player?.userData?.headPivot)return;const h=player.userDa
 function findTrainTarget(){
  trainTargetId=null;trainTargetModel=null;if(age<7||!player||dead||cloudMode)return;
  let best=3.6;const fx=-Math.sin(player.rotation.y),fz=-Math.cos(player.rotation.y);
- for(const [id,e] of remotePlayers){if(e.skeleton||e.hidden)continue;const dx=e.d.position.x-player.position.x,dz=e.d.position.z-player.position.z,dist=Math.hypot(dx,dz);if(dist<.8||dist>best)continue;const dot=(dx*fx+dz*fz)/dist;if(dot<.55)continue;best=dist;trainTargetId=id;trainTargetModel=e.d;}
+ for(const [id,e] of remotePlayers){if(e.skeleton||e.hidden)continue;const dx=e.d.position.x-player.position.x,dz=e.d.position.z-player.position.z,dist=Math.hypot(dx,dz);if(dist<.8||dist>best)continue;const dot=(dx*fx+dz*fz)/dist;if(dot<-.25)continue; // 넓은 시야각: 서로 정면으로 마주보지 않아도 교육 가능best=dist;trainTargetId=id;trainTargetModel=e.d;}
  updateTrainButton();
 }
 document.getElementById('train').addEventListener('click',()=>{if(!trainTargetId||performance.now()<trainCooldownUntil||age<7)return;if(onlineSocket?.connected&&onlineJoined){onlineSocket.emit('player:train',{targetId:trainTargetId})}else toast('온라인 접속 후 사용할 수 있어요')});
@@ -850,12 +850,29 @@ function cloudWorld(){document.getElementById('lifespanResult').textContent='내
   }
   // Jittered positions avoid rows or a repeating grid.
   island.position.set((Math.random()-.5)*78,7+Math.random()*3,(Math.random()-.5)*78);
+  // Each cloud drifts gently in a shared breeze, with slight speed variation.
+  const windAngle = -0.42 + (Math.random()-.5)*0.16;
+  const windSpeed = 0.22 + Math.random()*0.10;
+  island.userData.windX = Math.cos(windAngle)*windSpeed;
+  island.userData.windZ = Math.sin(windAngle)*windSpeed;
   cloudGroup.add(island);
  }
  scene.add(cloudGroup);scene.userData.cloudGroup=cloudGroup;document.getElementById('cloudScreen').style.display='grid';document.getElementById('cloudScreen').querySelector('h1').textContent=deathTitle||'구름 위에서 잠시 쉬어가요';
  document.getElementById('cloudScreen').querySelector('p').textContent=deathMessage||'아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.'}
 function cameraUpdate(){if(!player)return;let target=player.position.clone().add(new THREE.Vector3(0,1.15,0));if(cloudMode){camera.position.set(0,43,.01);camera.lookAt(0,0,0);camera.up.set(0,0,-1);return}camera.up.set(0,1,0);camera.position.set(target.x+Math.sin(cameraYaw)*cameraDist,target.y+4.1,target.z+Math.cos(cameraYaw)*cameraDist);camera.lookAt(target)}
 let clock=new THREE.Clock(),elapsed=0;function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updateWalkers(dt,t);
+if(cloudMode&&scene.userData.cloudGroup){
+ const clouds=scene.userData.cloudGroup.children;
+ clouds.forEach(island=>{
+  island.position.x+=island.userData.windX*dt;
+  island.position.z+=island.userData.windZ*dt;
+  // Wrap clouds around the viewing area so the sky remains continuously covered.
+  if(island.position.x>48)island.position.x=-48;
+  else if(island.position.x< -48)island.position.x=48;
+  if(island.position.z>48)island.position.z=-48;
+  else if(island.position.z< -48)island.position.z=48;
+ });
+}
 if(player&&!dead&&!cloudMode){
  findTrainTarget();updateTrainButton();
  if(localTrainRoll){const u=Math.min(1,(Date.now()-localTrainRoll.startedAt)/localTrainRoll.duration);player.position.x=THREE.MathUtils.lerp(localTrainRoll.start.x,localTrainRoll.end.x,u);player.position.z=THREE.MathUtils.lerp(localTrainRoll.start.z,localTrainRoll.end.z,u);if(u>=1)localTrainRoll=null;}
