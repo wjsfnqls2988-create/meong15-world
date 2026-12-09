@@ -61,14 +61,16 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  .meterline{font-size:10px;line-height:1.2}.track{height:6px;margin-top:3px}
  #ageStatus{font-size:10px;margin-top:3px}
  #statWarnings{font-size:9px;line-height:1.2}
- #actions{right:9px;left:auto;top:160px;bottom:auto;flex-direction:column;align-items:stretch;gap:12px}
- #actions button{font-size:12px;padding:11px 10px;min-width:112px;min-height:44px}
+ #actions{right:9px;left:auto;top:160px;bottom:auto;flex-direction:column;align-items:stretch;gap:8px}
+ #actions button{font-size:8px;padding:7px 7px;min-width:75px;min-height:29px;border-radius:8px}
  #jumpButton{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important;width:54px;height:54px;min-width:54px}
  #jumpButton:active,#jumpButton:focus,#jumpButton:focus-visible{left:auto!important;right:8px!important;top:auto!important;bottom:153px!important}
  #cloudScreen .card p{position:relative;top:auto;left:auto;transform:none;width:90vw;max-height:26vh;overflow:auto;font-size:13px;padding:8px 11px;line-height:1.45;margin:12px 0 0}
  #cloudScreen .card h1{font-size:24px;margin-top:7vh}
  #desktopHint{display:none}
 }
+
+@media(max-width:720px){#toast{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:8px 12px!important}#poopStatus{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}}
 </style></head>
 <body>
 <div id="game"></div>
@@ -83,7 +85,7 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
  <div class="meter"><div class="meterline"><span>💚 기분</span><b id="moodN">10</b></div><div class="track"><div class="fill" id="mood"></div></div></div>
  <div id="statWarnings" aria-live="polite"></div>
  <div id="ageStatus">🐾 0살</div>
-  <div id="poopStatus" style="display:none;margin-top:5px;padding:4px 7px;border-radius:9px;background:#fff4d9;color:#80502d;font-size:11px;font-weight:900;text-align:center">💩 배변 중…</div>
+  <div id="poopStatus" style="display:none;margin-top:5px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 2px 4px #243b20,0 0 2px #243b20;font-size:11px;font-weight:900;text-align:center">💩 배변 중…</div>
 </div>
 <div id="toast"></div>
 <div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">강아지 몇살까지 키울수 있나요? 밥과 물의 수치가0이 되지 않도록 챙겨먹고 기분이 0이되지않게 계속 놀아주세요. 15살까지 키웠다면 당신은 진정한 보호자입니다.</p>
@@ -373,6 +375,8 @@ onlineSocket.on('player:greet',data=>{
 });
  onlineSocket.on('world:snapshot',data=>{
  if(!data||!Array.isArray(data.players))return;
+ // Use the server's shared clock so every online player sees the same day/night phase.
+ if(Number.isFinite(data.dayPhase))dayClock=data.dayPhase;
  document.getElementById('count').textContent=(data.count??data.players.length)+'/100';
  if(Array.isArray(data.balls)){data.balls.forEach((b,i)=>{if(soccerBalls[i]){const ball=soccerBalls[i];ball.group.position.set(b.x,b.y,b.z);ball.velocity.set(b.vx,b.vy,b.vz);const sp=Math.hypot(b.vx,b.vz);if(sp>.03){const axis=new THREE.Vector3(b.vz,0,-b.vx).normalize();ball.group.rotateOnWorldAxis(axis,sp*.05/ball.radius)}}})}
  else if(data.ball){soccerBall.group.position.set(data.ball.x,data.ball.y,data.ball.z);soccerBall.velocity.set(data.ball.vx,data.ball.vy,data.ball.vz)}
@@ -512,10 +516,12 @@ function spawnGreetingEffect(message,target=player){
   const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});
   const sp=new THREE.Sprite(mat);
   const side=config.kind==='tear'?(i===0?-.25:.25):(Math.random()-.5)*config.spread;
-  const headY=config.kind==='tear'?.39:1.72;
-  const headZ=config.kind==='tear'?-.82:-.48+(Math.random()-.5)*.18;
+  // Keep hearts and flames around the visible front/top of the head.
+  // The previous coordinates placed them too high and behind the face.
+  const headY=config.kind==='tear'?.39:.88+(Math.random()-.5)*.22;
+  const headZ=config.kind==='tear'?-.82:-.98+(Math.random()-.5)*.12;
   sp.position.set(side,headY,headZ);
-  const scale=config.kind==='tear'?.34:config.scale*(.82+Math.random()*.38);
+  const scale=config.kind==='tear'?.34:config.scale*(.92+Math.random()*.28);
   sp.scale.set(config.kind==='tear'?.34:scale,config.kind==='tear'?.52:scale,1);
   // Tears attach to the head pivot at the exact eye positions; other effects follow the dog.
   target.userData.headPivot.add(sp);
@@ -603,7 +609,7 @@ function die(title,message,kind='normal'){
   const banner=document.getElementById('deathMessageBanner')||document.createElement('div');
   banner.id='deathMessageBanner';
   banner.textContent=kind==='overeating'?'이런...과식을 했군요....':'이런...수분량이 너무 많아요';
-  banner.style.cssText='position:fixed;z-index:10001;top:8%;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:18px;background:rgba(255,255,255,.94);color:#573b22;font:bold 21px sans-serif;box-shadow:0 4px 18px #0003;text-align:center;max-width:90vw;pointer-events:none';
+  banner.style.cssText='position:fixed;z-index:10001;top:8%;left:50%;transform:translateX(-50%);padding:4px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 2px 5px #243b20,0 0 3px #243b20;font:bold 21px sans-serif;text-align:center;width:max-content;max-width:90vw;pointer-events:none';
   document.body.appendChild(banner);
   if(kind==='overeating')setTimeout(()=>{if(banner.parentNode)banner.remove()},5000);
  }
@@ -611,7 +617,7 @@ function die(title,message,kind='normal'){
 }
 function updateDayNight(dt){
  dayClock+=dt;
- const phase=dayClock%180;const night=phase>=90;
+ const phase=dayClock%160;const night=phase>=80;
  if(night!==nightMode){
   nightMode=night;
   scene.background.set(night?0x101a35:0xb9e1f2);
@@ -776,12 +782,12 @@ function cloudWorld(){document.getElementById('lifespanResult').textContent='내
   cloudGroup.add(island);
  }
  scene.add(cloudGroup);scene.userData.cloudGroup=cloudGroup;document.getElementById('cloudScreen').style.display='grid';document.getElementById('cloudScreen').querySelector('h1').textContent=deathTitle||'구름 위에서 잠시 쉬어가요';
- document.getElementById('cloudScreen').querySelector('p').innerHTML=(deathMessage||'아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.')+'<br><br>다시태어나기를 누르면 새로운 강아지로 돌아갑니다.'}
+ document.getElementById('cloudScreen').querySelector('p').textContent=deathMessage||'아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.'}
 function cameraUpdate(){if(!player)return;let target=player.position.clone().add(new THREE.Vector3(0,1.15,0));if(cloudMode){camera.position.set(0,43,.01);camera.lookAt(0,0,0);camera.up.set(0,0,-1);return}camera.up.set(0,1,0);camera.position.set(target.x+Math.sin(cameraYaw)*cameraDist,target.y+4.1,target.z+Math.cos(cameraYaw)*cameraDist);camera.lookAt(target)}
 let clock=new THREE.Clock(),elapsed=0;function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updateWalkers(dt,t);
 if(player&&!dead&&!cloudMode){
  elapsed+=dt;updateDayNight(dt);
- const previousAge=age;age=Math.min(15,Math.floor(dayClock/180));
+ const previousAge=age;age=Math.min(15,Math.floor(dayClock/160));
  if(age!==previousAge){
   setDogAge(player,age);updateAgeStatus();
   if(onlineSocket?.connected)onlineSocket.emit('player:age',{age});
@@ -939,7 +945,7 @@ others.forEach((o,i)=>{let a=t*o.speed+o.phase;o.d.position.x=o.x+Math.sin(a)*1.
  let ld=Math.hypot(o.d.position.x-.78,o.d.position.z);if(ld<1.8){o.d.position.x*=1.06;o.d.position.z*=1.06;}
  others.forEach((q,j)=>{if(j<=i)return;let sx=o.d.position.x-q.d.position.x,sz=o.d.position.z-q.d.position.z,sd=Math.hypot(sx,sz);if(sd<1.05){let aa=sd>.001?Math.atan2(sz,sx):0;q.d.position.x+=Math.cos(aa)*.55;q.d.position.z+=Math.sin(aa)*.55;}});
  o.d.userData.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+(j%2)*Math.PI+i)*.18);o.d.userData.tail.rotation.z=Math.sin(t*4+i)*.25});
-if(!onlineSocket?.connected)updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));updateGreetingEffects(dt);cameraUpdate();renderer.render(scene,camera)}
+if(!(onlineSocket?.connected&&onlineJoined))updateSoccerBall(dt,player,others.concat([...remotePlayers.values()]));updateGreetingEffects(dt);cameraUpdate();renderer.render(scene,camera)}
 loop();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 })();
 </script></body></html>
