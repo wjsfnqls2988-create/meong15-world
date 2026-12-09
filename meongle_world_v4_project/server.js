@@ -14,13 +14,13 @@ const io = new Server(server, {
 const PORT = Number(process.env.PORT || 3000);
 const ROOM_ID = "meongle-grass-01";
 const MAX_PLAYERS = 100;
-const WORLD_START_AT = Date.now(); // Shared day/night clock origin for every online player.
+let WORLD_START_AT = Date.now(); // Reset whenever the park becomes empty.
 const ALLOWED_BREEDS = new Set(["maltipoo", "poodle", "maltese", "shihtzu", "bulldog", "pom", "dachshund"]);
 const BAD_WORDS = ["시발", "씨발", "ㅅㅂ", "병신", "븅신", "개새끼", "새끼", "좆", "닥쳐", "미친놈", "미친년", "꺼져", "느금마", "엿먹어"];
 const players = new Map();
 const poops = new Map();
 let nextPoopId = 1;
-const balls = [
+const BALL_STARTS = [
   {x:0,y:0.53,z:5,vx:2.6,vy:0,vz:-1.7,radius:0.53},
   {x:-5,y:0.53,z:-2,vx:-2.8,vy:0,vz:1.8,radius:0.53},
   {x:6,y:0.53,z:1,vx:1.9,vy:0,vz:2.4,radius:0.53},
@@ -28,6 +28,16 @@ const balls = [
   {x:-10,y:0.53,z:4,vx:2.1,vy:0,vz:1.6,radius:0.53},
   {x:10,y:0.53,z:-4,vx:-2.2,vy:0,vz:-1.5,radius:0.53}
 ];
+const balls = BALL_STARTS.map(b => ({...b}));
+function resetParkWhenEmpty() {
+  if (players.size !== 0) return;
+  poops.clear();
+  for (let i = 0; i < balls.length; i++) {
+    for (const key of Object.keys(balls[i])) delete balls[i][key];
+    Object.assign(balls[i], BALL_STARTS[i]);
+  }
+  WORLD_START_AT = Date.now();
+}
 
 app.use(express.static("public"));
 app.get("/health", (_req, res) => res.json({ ok: true, players: players.size, capacity: MAX_PLAYERS }));
@@ -104,6 +114,7 @@ io.on("connection", socket => {
     if (name) p.name = name;
     p.breed = ALLOWED_BREEDS.has(payload && payload.breed) ? payload.breed : p.breed;
     p.dead = false;
+    p.age = 0;
     broadcastSnapshots();
   });
 
@@ -158,6 +169,28 @@ io.on("connection", socket => {
     broadcastSnapshots();
   });
 
+  socket.on("player:train", data => {
+    const attacker = players.get(socket.id);
+    const targetId = String(data && data.targetId || "");
+    const target = players.get(targetId);
+    const now = Date.now();
+    if (!attacker || attacker.dead || attacker.age < 7 || !target || target.id === attacker.id || target.dead) return;
+    if (now < (attacker.trainCooldownUntil || 0)) return;
+    const dx = target.x - attacker.x, dz = target.z - attacker.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.8 || dist > 3.6) return;
+    const fx = -Math.sin(attacker.ry || 0), fz = -Math.cos(attacker.ry || 0);
+    const facing = (dx * fx + dz * fz) / dist;
+    if (facing < 0.55) return;
+    const from = { x: target.x, z: target.z };
+    const nx = dx / dist, nz = dz / dist;
+    const to = { x: Math.max(-19, Math.min(19, target.x + nx * 13)), z: Math.max(-19, Math.min(19, target.z + nz * 13)) };
+    attacker.trainCooldownUntil = now + 33000;
+    target.x = to.x; target.z = to.z; target.ry = Math.atan2(-nx, -nz);
+    io.to(ROOM_ID).emit("player:trained", { attackerId: attacker.id, targetId: target.id, from, to, startedAt: now });
+    broadcastSnapshots();
+  });
+
   socket.on("player:greet", data => {
     const p = players.get(socket.id);
     const message = String(data && data.message || "");
@@ -186,7 +219,10 @@ io.on("connection", socket => {
   });
 
   socket.on("disconnect", () => {
-    if (players.delete(socket.id)) broadcastSnapshots();
+    if (players.delete(socket.id)) {
+      resetParkWhenEmpty();
+      broadcastSnapshots();
+    }
   });
 });
 
