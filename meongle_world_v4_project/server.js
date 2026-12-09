@@ -13,11 +13,21 @@ const io = new Server(server, {
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOM_ID = "meongle-grass-01";
-const MAX_PLAYERS = 1000;
+const MAX_PLAYERS = 100;
+const WORLD_START_AT = Date.now(); // Shared day/night clock origin for every online player.
 const ALLOWED_BREEDS = new Set(["maltipoo", "poodle", "maltese", "shihtzu", "bulldog", "pom", "dachshund"]);
 const BAD_WORDS = ["시발", "씨발", "ㅅㅂ", "병신", "븅신", "개새끼", "새끼", "좆", "닥쳐", "미친놈", "미친년", "꺼져", "느금마", "엿먹어"];
 const players = new Map();
-const balls = [{x:0,y:0.53,z:5,vx:2.6,vy:3.8,vz:-1.7,radius:0.53},{x:-5,y:0.53,z:-2,vx:-2.8,vy:3.8,vz:1.8,radius:0.53},{x:6,y:0.53,z:1,vx:1.9,vy:3.8,vz:2.4,radius:0.53},{x:2,y:0.53,z:-7,vx:-1.8,vy:3.8,vz:-2.2,radius:0.53}];
+const poops = new Map();
+let nextPoopId = 1;
+const balls = [
+  {x:0,y:0.53,z:5,vx:2.6,vy:0,vz:-1.7,radius:0.53},
+  {x:-5,y:0.53,z:-2,vx:-2.8,vy:0,vz:1.8,radius:0.53},
+  {x:6,y:0.53,z:1,vx:1.9,vy:0,vz:2.4,radius:0.53},
+  {x:2,y:0.53,z:-7,vx:-1.8,vy:0,vz:-2.2,radius:0.53},
+  {x:-10,y:0.53,z:4,vx:2.1,vy:0,vz:1.6,radius:0.53},
+  {x:10,y:0.53,z:-4,vx:-2.2,vy:0,vz:-1.5,radius:0.53}
+];
 
 app.use(express.static("public"));
 app.get("/health", (_req, res) => res.json({ ok: true, players: players.size, capacity: MAX_PLAYERS }));
@@ -28,29 +38,32 @@ function cleanName(value) {
   return name;
 }
 function broadcastSnapshots() {
-  const all = [...players.values()];
-  for (const self of all) {
-    const nearby = [];
-    for (const other of all) {
-      if (other.id === self.id) continue;
-      const dx = other.x - self.x, dz = other.z - self.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 <= 900) nearby.push({ p: other, d2 });
-    }
-    nearby.sort((a, b) => a.d2 - b.d2);
-    const visible = [self, ...nearby.slice(0, 80).map(v => v.p)].map(p => ({
-      id: p.id, name: p.name, breed: p.breed, x: p.x, z: p.z, ry: p.ry, dead: !!p.dead, age: p.age || 0
-    }));
-    io.to(self.id).volatile.emit("world:snapshot", {
-      players: visible, count: players.size,
-      balls: balls.map(b=>({x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz}))
+  const visible = [...players.values()].map(p => ({
+    id: p.id, name: p.name, breed: p.breed,
+    x: p.x, y: p.y || 0, z: p.z, ry: p.ry,
+    dead: !!p.dead, age: p.age || 0,
+    jumping: Date.now() < (p.jumpUntil || 0), jumpStartedAt: p.jumpStartedAt || 0
+  }));
+  // The park counter shows living dogs only. Dead players remain in the world
+  // as skeletons, but are removed from the "together" count immediately.
+  const livingCount = visible.reduce((total, p) => total + (p.dead ? 0 : 1), 0);
+  for (const self of players.values()) {
+    io.to(self.id).emit("world:snapshot", {
+      players: visible,
+      count: livingCount,
+      dayPhase: ((Date.now() - WORLD_START_AT) / 1000) % 160,
+      balls: balls.map(b => ({x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz}))
     });
   }
 }
 
 io.on("connection", socket => {
   socket.on("player:join", payload => {
-    if (players.has(socket.id)) return;
+    if (players.has(socket.id)) {
+      socket.emit("player:joined", { id: socket.id, capacity: MAX_PLAYERS });
+      broadcastSnapshots();
+      return;
+    }
     if (players.size >= MAX_PLAYERS) {
       socket.emit("world:full", { message: "잔디밭이 가득 찼어요. 잠시 후 다시 입장해 주세요." });
       socket.disconnect(true);
@@ -69,10 +82,14 @@ io.on("connection", socket => {
       x: (Math.random() - 0.5) * 8,
       z: (Math.random() - 0.5) * 8,
       ry: 0,
+      y: 0,
+      jumpUntil: 0,
+      jumpStartedAt: 0,
       lastMoveAt: 0
     };
     players.set(socket.id, player);
     socket.join(ROOM_ID);
+    socket.emit("poop:state", [...poops.values()]);
     socket.emit("player:joined", { id: socket.id, capacity: MAX_PLAYERS });
     broadcastSnapshots();
   });
@@ -97,14 +114,73 @@ io.on("connection", socket => {
     if (p) { p.dead = true; broadcastSnapshots(); }
   });
 
+  socket.on("poop:create", data => {
+    const p = players.get(socket.id);
+    if (!p || !data || !Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.z))) return;
+    const x = Math.max(-21, Math.min(21, Number(data.x)));
+    const z = Math.max(-21, Math.min(21, Number(data.z)));
+    const id = String(nextPoopId++);
+    poops.set(id, { id, x, z });
+    if (poops.size >= 100) {
+      poops.clear();
+      io.to(ROOM_ID).emit("poop:cleaned");
+    } else {
+      io.to(ROOM_ID).emit("poop:add", { id, x, z });
+    }
+  });
+
+  socket.on("poop:remove", data => {
+    const p = players.get(socket.id);
+    const id = String(data && data.id || "");
+    if (!p || !id || !poops.has(id)) return;
+    poops.delete(id);
+    io.to(ROOM_ID).emit("poop:remove", { id });
+  });
+
+
+
+  socket.on("ball:kick", data => {
+    const p = players.get(socket.id);
+    const index = Number(data && data.index);
+    if (!p || p.dead || !Number.isInteger(index) || index < 0 || index >= balls.length) return;
+    const ball = balls[index];
+    const dx = ball.x - p.x, dz = ball.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 2.35) return;
+    const nx = dist > 0.05 ? dx / dist : -Math.sin(p.ry || 0);
+    const nz = dist > 0.05 ? dz / dist : -Math.cos(p.ry || 0);
+    ball.x = p.x + nx * 1.18;
+    ball.z = p.z + nz * 1.18;
+    ball.vx = nx * 8.5;
+    ball.vz = nz * 8.5;
+    ball.vy = Math.max(ball.vy, 2.8);
+    io.to(ROOM_ID).emit("ball:kicked", { index, by: p.id });
+    broadcastSnapshots();
+  });
+
+  socket.on("player:greet", data => {
+    const p = players.get(socket.id);
+    const message = String(data && data.message || "");
+    if (!p || p.dead || !["사랑해", "화났어", "우울해"].includes(message)) return;
+    io.to(ROOM_ID).emit("player:greet", { id: socket.id, message });
+  });
+
+  socket.on("player:jump", () => {
+    const p = players.get(socket.id);
+    if (!p || p.dead) return;
+    p.jumpStartedAt = Date.now();
+    p.jumpUntil = p.jumpStartedAt + 700;
+  });
+
   socket.on("player:move", state => {
     const p = players.get(socket.id);
     if (!p || !state || typeof state !== "object") return;
     const now = Date.now();
     if (now - p.lastMoveAt < 65) return; // cap client updates to ~15/sec
     p.lastMoveAt = now;
-    const x = Number(state.x), z = Number(state.z), ry = Number(state.ry);
+    const x = Number(state.x), y = Number(state.y), z = Number(state.z), ry = Number(state.ry);
     if (Number.isFinite(x)) p.x = Math.max(-19, Math.min(19, x));
+    if (Number.isFinite(y)) p.y = Math.max(0, Math.min(3, y));
     if (Number.isFinite(z)) p.z = Math.max(-19, Math.min(19, z));
     if (Number.isFinite(ry)) p.ry = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, ry));
   });
@@ -116,29 +192,59 @@ io.on("connection", socket => {
 
 // Server-authoritative ball physics and player snapshots at 10 updates per second.
 setInterval(() => {
-  const dt = 0.1;
+  const dt = 0.05;
   for (const ball of balls) {
+    if (!ball.lastHitBy) ball.lastHitBy = new Map();
     ball.vy -= 9.8 * dt;
     ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
-    if (ball.y < ball.radius) {
+    if (ball.y <= ball.radius) {
       ball.y = ball.radius;
-      if (ball.vy < -0.7) ball.vy = -ball.vy * 0.72; else ball.vy = 0;
-      ball.vx *= 0.985; ball.vz *= 0.985;
+      if (ball.vy < -0.35) ball.vy = -ball.vy * 0.78;
+      else ball.vy = 0;
+      ball.vx *= 0.997; ball.vz *= 0.997;
+      if (Math.abs(ball.vx) < 0.025) ball.vx = 0;
+      if (Math.abs(ball.vz) < 0.025) ball.vz = 0;
     }
     if (ball.x < -21 || ball.x > 21) { ball.x = Math.max(-21, Math.min(21, ball.x)); ball.vx *= -0.78; }
     if (ball.z < -21 || ball.z > 21) { ball.z = Math.max(-21, Math.min(21, ball.z)); ball.vz *= -0.78; }
     for (const p of players.values()) {
-      const dx = ball.x - p.x, dz = ball.z - p.z, dist = Math.hypot(dx, dz);
-      if (dist < 1.12) {
-        const nx = dist > 0.001 ? dx / dist : 1, nz = dist > 0.001 ? dz / dist : 0;
-        const speed = Math.hypot(ball.vx, ball.vz), kick = Math.max(3.1, speed * 0.55 + 2.2);
-        ball.x = p.x + nx * 1.12; ball.z = p.z + nz * 1.12;
-        ball.vx = nx * kick; ball.vz = nz * kick; ball.vy = Math.max(ball.vy, 3.6 + Math.min(2, speed * 0.25));
+      if (p.dead) continue;
+      const dx = ball.x - p.x, dz = ball.z - p.z;
+      const dogBaseY = Number.isFinite(p.y) ? p.y : 0;
+      const ballBottom = ball.y - ball.radius;
+      const ballTop = ball.y + ball.radius;
+      // A dog's body occupies a vertical capsule from its feet to its back.
+      const bodyBottom = dogBaseY + 0.08;
+      const bodyTop = dogBaseY + 1.28;
+      if (ballTop <= bodyBottom || ballBottom >= bodyTop) continue;
+
+      const dist = Math.hypot(dx, dz);
+      const minDist = 1.24;
+      if (dist < minDist) {
+        const nx = dist > 0.001 ? dx / dist : (p.ry ? -Math.sin(p.ry) : 1);
+        const nz = dist > 0.001 ? dz / dist : (p.ry ? -Math.cos(p.ry) : 0);
+        const speed = Math.hypot(ball.vx, ball.vz);
+        const bounce = Math.max(7.4, speed * 0.92 + 4.2);
+        // Move the ball fully outside the dog so their meshes cannot overlap.
+        ball.x = p.x + nx * minDist;
+        ball.z = p.z + nz * minDist;
+        ball.vx = nx * bounce;
+        ball.vz = nz * bounce;
+        ball.vy = Math.max(ball.vy, 3.0 + Math.min(1.8, speed * 0.18));
+        const lastHit = ball.lastHitBy.get(p.id) || 0;
+        if (Date.now() - lastHit > 850) {
+          ball.lastHitBy.set(p.id, Date.now());
+          io.to(p.id).emit("ball:hit", { index: balls.indexOf(ball) });
+          if (!ball.lastImpactBroadcastAt || Date.now() - ball.lastImpactBroadcastAt > 300) {
+            ball.lastImpactBroadcastAt = Date.now();
+            io.to(ROOM_ID).emit("ball:impact", { index: balls.indexOf(ball) });
+          }
+        }
       }
     }
   }
   if (players.size) broadcastSnapshots();
-}, 100);
+}, 50);
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Meongle World server listening on :${PORT} (room capacity ${MAX_PLAYERS})`);
