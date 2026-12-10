@@ -246,7 +246,7 @@ function randomMeatSpot(ignore=null){
 function spawnMeat(item){const pos=randomMeatSpot(item);if(!pos)return false;item.position.set(pos.x,0,pos.z);item.rotation.y=Math.random()*Math.PI*2;item.visible=true;return true}
 for(let i=0;i<27;i++){const item=createMeat();scene.add(item);meatItems.push(item)}
 // Place all 27 pieces without overlap; retry failed placements after the first pass.
-meatItems.forEach(item=>{if(!spawnMeat(item))item.visible=false});
+meatItems.forEach(item=>{item.visible=false});
 function nearAnyBowl(list){return player&&list.some(b=>player.position.distanceTo(b.position)<1.7)}
 function nearestMeat(){if(!player)return null;let best=null,dist=1.9;for(const item of meatItems){if(!item.visible)continue;const d=Math.hypot(player.position.x-item.position.x,player.position.z-item.position.z);if(d<dist){dist=d;best=item}}return best}
 function playDrinkSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=playDrinkSound.ctx||(playDrinkSound.ctx=new AC());if(ac.state==='suspended')ac.resume();const now=ac.currentTime;[0,.16,.32].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime([780,620,900][i],now+d);g.gain.setValueAtTime(.0001,now+d);g.gain.exponentialRampToValueAtTime(.075,now+d+.025);g.gain.exponentialRampToValueAtTime(.0001,now+d+.13);o.connect(g);g.connect(ac.destination);o.start(now+d);o.stop(now+d+.14)})}catch(e){}}
@@ -429,6 +429,9 @@ function joinOnlinePlayer(){
 if(typeof io==='function'){onlineSocket=io({transports:['websocket','polling']});
  onlineSocket.on('connect',()=>{onlineId=onlineSocket.id;onlineJoined=false;if(player&&!dead)joinOnlinePlayer()});
  onlineSocket.on('disconnect',()=>{onlineJoined=false});
+ onlineSocket.on('meat:state',data=>{if(!Array.isArray(data))return;data.forEach((m,i)=>{const item=meatItems[i];if(!item)return;item.position.set(m.x,0,m.z);item.rotation.y=m.ry||0;item.visible=!!m.visible})});
+ onlineSocket.on('meat:collected',data=>{if(!data||!Number.isInteger(data.index))return;const item=meatItems[data.index];if(!item)return;item.position.set(data.x,0,data.z);item.rotation.y=data.ry||0;item.visible=true;if(data.by===onlineId){playCrunch();stats.h=Math.min(10,stats.h+1);updateBars();toast('굶어죽진 않겠군요! · 배고픔 +1')}});
+
  onlineSocket.on('player:joined',()=>{onlineJoined=true;onlineSocket.emit('player:age',{age})});
  onlineSocket.on('player:error',data=>{onlineJoined=false;toast(data?.message||'온라인 입장에 실패했어요')});
  onlineSocket.on('world:full',data=>{onlineJoined=false;toast(data?.message||'잔디밭이 가득 찼어요')});onlineSocket.on('poop:state',data=>{if(!Array.isArray(data))return;for(const g of poopObjects)scene.remove(g);poopObjects=[];data.forEach(p=>addPoopVisual(p.x,p.z,p.id))});
@@ -919,7 +922,7 @@ function showGameUI(show){['top','players','meters','joystick','desktopHint'].fo
 showGameUI(false);
 function near(obj){return player&&player.position.distanceTo(obj.position)<2.8}
 function adjustStat(k){if(stats[k]<10){stats[k]=Math.min(10,stats[k]+1);updateBars();toast(k==='h'?'냠냠! 배고픔 +1 🍖':'꿀꺽! 갈증 +1 💧')}else toast('이미 충분해요!')}
-document.getElementById('eat').onclick=()=>{if(!player||dead||eventActive>0)return;const meat=nearestMeat();if(!meat){toast('고기 앞에 가까이 이동해 주세요');return}if(stats.h>=10){toast('배가 충분히 불러요!');return}meat.visible=false;playCrunch();stats.h=Math.min(10,stats.h+1);updateBars();toast('굶어죽진 않겠군요! · 배고픔 +1');setTimeout(()=>{if(!spawnMeat(meat))meat.visible=false},180)};
+document.getElementById('eat').onclick=()=>{if(!player||dead||eventActive>0)return;const meat=nearestMeat();if(!meat){toast('고기 앞에 가까이 이동해 주세요');return}if(stats.h>=10){toast('배가 충분히 불러요!');return}const index=meatItems.indexOf(meat);if(onlineSocket?.connected&&onlineJoined){onlineSocket.emit('meat:eat',{index})}else toast('온라인 서버에 연결된 뒤 이용해 주세요')};
 document.getElementById('drink').onclick=()=>{if(!player||dead||eventActive>0)return;if(!nearAnyBowl(waterBowls)){toast('물그릇 가까이 이동해 주세요');return}if(stats.t>=10){die('물을 너무 많이 마셨어요','이런...수분량이 너무 많아요','overhydration');return}playDrinkSound();adjustStat('t')};
 function openGreetingMenu(e){
  if(e){e.preventDefault();e.stopPropagation()}
