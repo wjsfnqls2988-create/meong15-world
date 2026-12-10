@@ -904,14 +904,14 @@ function showAgeAnnouncement(value){
 function updateDayNight(dt){
  // Online play follows the server's shared clock. Offline play uses a local clock.
  if(!(onlineSocket?.connected&&onlineJoined))dayClock+=dt;
- const phase=((dayClock%160)+160)%160;
- const night=phase>=80;
+ const phase=((dayClock%100)+100)%100;
+ const night=phase>=50;
  // Age increases only when a complete night ends and morning begins.
  // The first phase observation initializes the tracker without granting an age.
  if(lastAgeDayPhase===null){
   lastAgeDayPhase=phase;
  }else{
-  if(lastAgeDayPhase>=80&&phase<80&&!dead&&!cloudMode&&player){
+  if(lastAgeDayPhase>=50&&phase<50&&!dead&&!cloudMode&&player){
    const previousAge=age;
    age=Math.min(15,age+1);
    if(age!==previousAge){
