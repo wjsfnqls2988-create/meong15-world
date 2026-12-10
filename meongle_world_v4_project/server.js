@@ -18,6 +18,23 @@ let WORLD_START_AT = Date.now(); // Reset whenever the park becomes empty.
 const ALLOWED_BREEDS = new Set(["maltipoo", "poodle", "maltese", "shihtzu", "bulldog", "pom", "dachshund"]);
 const BAD_WORDS = ["시발", "씨발", "ㅅㅂ", "병신", "븅신", "개새끼", "새끼", "좆", "닥쳐", "미친놈", "미친년", "꺼져", "느금마", "엿먹어"];
 const players = new Map();
+const MEAT_COUNT = 27;
+const meats = [];
+function meatSpotFree(x,z,ignore=-1){
+  if(Math.hypot(x,z)<2.0) return false;
+  if([[0,-16],[16,0],[0,16],[-16,0]].some(([bx,bz])=>Math.hypot(x-bx,z-bz)<2.4)) return false;
+  return meats.every((m,i)=>i===ignore||Math.hypot(x-m.x,z-m.z)>=2.0);
+}
+function randomMeatSpot(ignore=-1){
+  for(let n=0;n<3000;n++){
+    const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34;
+    if(meatSpotFree(x,z,ignore)) return {x,z};
+  }
+  return {x:0,z:0};
+}
+for(let i=0;i<MEAT_COUNT;i++){const p=randomMeatSpot();meats.push({x:p.x,z:p.z,ry:Math.random()*Math.PI*2,visible:true})}
+function sendMeatState(to=io){to.emit('meat:state',meats.map(m=>({...m})))}
+
 const poops = new Map();
 let nextPoopId = 1;
 const BALL_STARTS = [
@@ -100,6 +117,7 @@ io.on("connection", socket => {
     players.set(socket.id, player);
     socket.join(ROOM_ID);
     socket.emit("poop:state", [...poops.values()]);
+    sendMeatState(socket);
     socket.emit("player:joined", { id: socket.id, capacity: MAX_PLAYERS });
     broadcastSnapshots();
   });
@@ -169,6 +187,17 @@ io.on("connection", socket => {
     broadcastSnapshots();
   });
 
+  socket.on("meat:eat", data => {
+    const p=players.get(socket.id);
+    const index=Number(data&&data.index);
+    if(!p||p.dead||!Number.isInteger(index)||index<0||index>=meats.length)return;
+    const meat=meats[index];
+    if(!meat.visible||Math.hypot(p.x-meat.x,p.z-meat.z)>2.35)return;
+    const next=randomMeatSpot(index);
+    meat.x=next.x;meat.z=next.z;meat.ry=Math.random()*Math.PI*2;meat.visible=true;
+    io.to(ROOM_ID).emit("meat:collected",{index,by:p.id,x:meat.x,z:meat.z,ry:meat.ry});
+  });
+
   socket.on("player:train", data => {
     const attacker = players.get(socket.id);
     const targetId = String(data && data.targetId || "");
@@ -184,7 +213,7 @@ io.on("connection", socket => {
     if (facing < -0.25) return; // 넓은 시야각: 상대와 정면으로 마주볼 필요 없음
     const from = { x: target.x, z: target.z };
     const nx = dx / dist, nz = dz / dist;
-    const to = { x: Math.max(-19, Math.min(19, target.x + nx * 13)), z: Math.max(-19, Math.min(19, target.z + nz * 13)) };
+    const to = { x: Math.max(-19, Math.min(19, target.x + nx * 4.4)), z: Math.max(-19, Math.min(19, target.z + nz * 4.4)) };
     attacker.trainCooldownUntil = now + 33000;
     target.x = to.x; target.z = to.z; target.ry = Math.atan2(-nx, -nz);
     io.to(ROOM_ID).emit("player:trained", { attackerId: attacker.id, targetId: target.id, from, to, startedAt: now });
