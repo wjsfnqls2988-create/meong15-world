@@ -522,7 +522,7 @@ onlineSocket.on('player:greet',data=>{
 });}
 function checkOnlineBallTouches(){ /* 온라인 공 충돌은 서버에서 판정 */ }
 
-let player=null,others=[],keys={},joy={x:0,y:0},cameraYaw=0,cameraDist=9,drag=false,lastX=0,stats={h:10,t:10,m:10},dead=false,deathTime=0,cloudMode=false,ageElapsed=0,eventTimer=8,eventActive=0,eventType='',lastStatTick=0,hungerClock=0,thirstClock=0,moodClock=0,skeletonModel=null,sniffWait=0,sniffDuration=0,sniffTarget=null,poopSpeechActive=false,deathSent=false,age=0,dayClock=0,nightMode=false,deathMessage='',deathTitle='',jumpV=0,jumpTime=0,jumpPassUntil=0,tapTime=0,rolling=0,uprightMode=false,spacePhase=0;
+let player=null,others=[],keys={},joy={x:0,y:0},cameraYaw=0,cameraDist=9,drag=false,lastX=0,stats={h:10,t:10,m:10},dead=false,deathTime=0,cloudMode=false,ageElapsed=0,eventTimer=8,eventActive=0,eventType='',lastStatTick=0,hungerClock=0,thirstClock=0,moodClock=0,skeletonModel=null,sniffWait=0,sniffDuration=0,sniffTarget=null,poopSpeechActive=false,deathSent=false,age=0,dayClock=0,lastAgeDayPhase=null,nightMode=false,deathMessage='',deathTitle='',jumpV=0,jumpTime=0,jumpPassUntil=0,tapTime=0,rolling=0,uprightMode=false,spacePhase=0;
 
 // Gentle, looping park melody. Resume AudioContext inside the enter-button gesture.
 let gameBgm=null;
@@ -874,9 +874,56 @@ function updatePoachers(dt,t){
   }
  }
 }
+
+let ageAnnouncementTimer=null;
+function showAgeAnnouncement(value){
+ let box=document.getElementById('age-announcement');
+ if(!box){
+  box=document.createElement('div');box.id='age-announcement';
+  box.innerHTML='<div class="age-announcement-inner"><div class="age-announcement-paw">🐾</div><div class="age-announcement-text"></div></div>';
+  document.body.appendChild(box);
+  const style=document.createElement('style');
+  style.textContent=`
+   #age-announcement{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .22s ease;padding:20px;box-sizing:border-box}
+   #age-announcement.show{opacity:1}
+   #age-announcement .age-announcement-inner{min-width:230px;max-width:min(86vw,440px);padding:24px 34px;border:3px solid #fff;border-radius:22px;background:linear-gradient(135deg,rgba(255,239,248,.97),rgba(255,214,234,.97));box-shadow:0 10px 35px rgba(72,35,62,.35),0 0 0 5px rgba(255,151,202,.35);text-align:center;color:#713b5c;transform:scale(.82);transition:transform .28s cubic-bezier(.2,.9,.25,1.25)}
+   #age-announcement.show .age-announcement-inner{transform:scale(1)}
+   #age-announcement .age-announcement-paw{font-size:32px;line-height:1.2;margin-bottom:8px}
+   #age-announcement .age-announcement-text{font-size:clamp(23px,5vw,34px);font-weight:900;letter-spacing:-1px;text-shadow:0 1px 0 #fff;word-break:keep-all}
+   @media(max-width:480px){#age-announcement .age-announcement-inner{padding:20px 24px;min-width:0;width:max-content;max-width:88vw}}
+  `;
+  document.head.appendChild(style);
+ }
+ box.querySelector('.age-announcement-text').textContent=`${value}살이 되었습니다.`;
+ box.classList.remove('show');void box.offsetWidth;box.classList.add('show');
+ if(ageAnnouncementTimer)clearTimeout(ageAnnouncementTimer);
+ ageAnnouncementTimer=setTimeout(()=>box.classList.remove('show'),2600);
+}
+
 function updateDayNight(dt){
- dayClock+=dt;
- const phase=dayClock%160;const night=phase>=80;
+ // Online play follows the server's shared clock. Offline play uses a local clock.
+ if(!(onlineSocket?.connected&&onlineJoined))dayClock+=dt;
+ const phase=((dayClock%160)+160)%160;
+ const night=phase>=80;
+ // Age increases only when a complete night ends and morning begins.
+ // The first phase observation initializes the tracker without granting an age.
+ if(lastAgeDayPhase===null){
+  lastAgeDayPhase=phase;
+ }else{
+  if(lastAgeDayPhase>=80&&phase<80&&!dead&&!cloudMode&&player){
+   const previousAge=age;
+   age=Math.min(15,age+1);
+   if(age!==previousAge){
+    showAgeAnnouncement(age);
+    setDogAge(player,age);updateAgeStatus();
+    if(onlineSocket?.connected&&onlineJoined)onlineSocket.emit('player:age',{age});
+    if(age===15){die('행복한 생을 마감했어요','강아지가 행복하게 생을 마감했습니다.');toast('강아지가 행복하게 생을 마감했습니다.');}
+    else if(age===7)toast('🐾 7살이 되었어요. 이제 더 세심한 건강 관리가 필요해요.');
+    else if(age===8)showAgeEightAlert();
+   }
+  }
+  lastAgeDayPhase=phase;
+ }
  if(night!==nightMode){
   nightMode=night;
   if(night)spawnPoachers();else dismissPoachers();
@@ -903,7 +950,7 @@ function leavePawprints(){
 }
 function updatePawprints(){const now=performance.now();for(let i=pawTrail.length-1;i>=0;i--){const p=pawTrail[i],age=(now-p.born)/1000,opacity=Math.max(0,.42*(1-age/2.8));p.group.traverse(o=>{if(o.material)o.material.opacity=opacity});if(age>2.8){scene.remove(p.group);pawTrail.splice(i,1)}}}
 
-function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);if(typeof dismissPoachers==='function')dismissPoachers();player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined){onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});setTimeout(()=>onlineSocket.emit('player:age',{age:0}),100)}else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;ageElapsed=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;safeZoneEdge.material.opacity=0;safeZoneGlow.material.opacity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true);startGameBgm()}
+function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);if(typeof dismissPoachers==='function')dismissPoachers();player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined){onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});setTimeout(()=>onlineSocket.emit('player:age',{age:0}),100)}else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;ageElapsed=0;lastAgeDayPhase=null;if(!(onlineSocket?.connected&&onlineJoined))dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;safeZoneEdge.material.opacity=0;safeZoneGlow.material.opacity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true);startGameBgm()}
 // Keep action controls independently tappable while another finger is controlling the joystick.
 document.querySelectorAll('#actions button').forEach(btn=>{
  btn.addEventListener('pointerdown',e=>{e.stopPropagation();},{passive:true});
@@ -1070,15 +1117,7 @@ let clock=new THREE.Clock(),elapsed=0;function loop(){requestAnimationFrame(loop
 if(player&&!dead&&!cloudMode){
  findTrainTarget();updateTrainButton();
  if(localTrainRoll){const u=Math.min(1,(Date.now()-localTrainRoll.startedAt)/localTrainRoll.duration);player.position.x=THREE.MathUtils.lerp(localTrainRoll.start.x,localTrainRoll.end.x,u);player.position.z=THREE.MathUtils.lerp(localTrainRoll.start.z,localTrainRoll.end.z,u);if(u>=1)localTrainRoll=null;}
- elapsed+=dt;ageElapsed+=dt;updateDayNight(dt);
- const previousAge=age;age=Math.min(15,Math.floor(ageElapsed/160));
- if(age!==previousAge){
-  setDogAge(player,age);updateAgeStatus();
-  if(onlineSocket?.connected)onlineSocket.emit('player:age',{age});
-  if(age===15){die('행복한 생을 마감했어요','강아지가 행복하게 생을 마감했습니다.');toast('강아지가 행복하게 생을 마감했습니다.');}
-  else if(age===7)toast('🐾 7살이 되었어요. 이제 더 세심한 건강 관리가 필요해요.');
-  else if(age===8)showAgeEightAlert();
- }
+ elapsed+=dt;updateDayNight(dt);
  hungerClock+=dt;thirstClock+=dt;moodClock+=dt;
  let changed=false;
  const hungerInterval=age>=7?9.2:8.3,thirstInterval=age>=7?8:6,moodInterval=age>=7?3.5:3;
