@@ -78,7 +78,7 @@ function broadcastSnapshots() {
     io.to(self.id).emit("world:snapshot", {
       players: visible,
       count: livingCount,
-      dayPhase: ((Date.now() - WORLD_START_AT) / 1000) % 160,
+      dayPhase: ((Date.now() - WORLD_START_AT) / 1000) % 100,
       balls: balls.map(b => ({x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz}))
     });
   }
