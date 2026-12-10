@@ -99,26 +99,9 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
 <button id="enter">잔디밭 입장하기 🌿</button><p class="note">현재는 플레이 테스트용 시제품입니다. 다른 기기의 실제 플레이어와 만나려면 온라인 서버 연결이 추가로 필요합니다.</p></div></div>
 <div id="cloudScreen"><div class="card"><div id="lifespanResult">내가 키운 나이: 0살</div><h1>구름 위에서 잠시 쉬어가요</h1><p>아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.<br>당신의 작은 발자국도 이곳에 남아 있어요.</p><button id="reborn">다시태어나기</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script>if(location.protocol!=='file:'){document.write('<script src="/socket.io/socket.io.js"><\/script>')}</script>
+<script src="/socket.io/socket.io.js"></script>
 <script>
 (()=>{
-const entryButton=document.getElementById('enter');
-if(entryButton){
- entryButton.type='button';
- entryButton.addEventListener('click',function(ev){
-  ev.preventDefault();
-  if(entryButton.dataset.enterBusy==='1')return;
-  entryButton.dataset.enterBusy='1';
-  try{
-   enter();
-  }catch(err){
-   console.error('잔디밭 입장 오류:',err);
-   entryButton.dataset.enterBusy='0';
-   const msg=document.getElementById('toast');
-   if(msg){msg.textContent='입장 중 오류가 발생했어요. 화면을 새로고침해 주세요.';msg.style.opacity=1;}
-  }
- },{passive:false});
-}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9e1f2);scene.fog=new THREE.Fog(0xb9e1f2,36,85);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,150);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.getElementById('game').appendChild(renderer.domElement);
@@ -721,7 +704,8 @@ function updateDayNight(dt){
  }
 }
 
-function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined)onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;ageElapsed=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true);const entryButton=document.getElementById('enter');if(entryButton)entryButton.dataset.enterBusy='0'}
+function enter(){let n=document.getElementById('nickname').value.trim();if(n.length<1||n.length>8){toast('닉네임은 1~8글자로 입력해 주세요');return}if(badWords.some(w=>n.toLowerCase().includes(w))){toast('사용할 수 없는 닉네임이에요');return}if(player)scene.remove(player);player=dog(document.getElementById('breed').value,n);player.position.set(-3.2,0,2.8);player.rotation.set(0,0,0);scene.add(player);Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cameraUpdate();if(onlineSocket?.connected){if(onlineJoined)onlineSocket.emit('player:reborn',{name:n,breed:document.getElementById('breed').value});else joinOnlinePlayer();}document.getElementById('join').style.display='none';document.getElementById('cloudScreen').style.display='none';stats={h:10,t:10,m:10};age=0;ageElapsed=0;dayClock=0;nightMode=false;scene.background.set(0xb9e1f2);scene.fog.color.set(0xb9e1f2);hemi.intensity=2;sun.intensity=2.25;lampLight.intensity=0;lampHead.material.emissiveIntensity=0;setDogAge(player,0);updateAgeStatus();elapsed=0;lastStatTick=0;hungerClock=0;thirstClock=0;moodClock=0;dead=false;deathSent=false;cloudMode=false;eventActive=0;sniffWait=0;sniffDuration=0;sniffTarget=null;eventTimer=5+Math.random()*7;updateBars();showGameUI(true)}
+document.getElementById('enter').onclick=enter;
 document.getElementById('reborn').onclick=(e)=>{e.preventDefault();e.stopPropagation();Object.keys(keys).forEach(k=>keys[k]=false);joyX=0;joyY=0;if(typeof joy!=='undefined'){joy.x=0;joy.y=0}jumpV=0;rolling=0;uprightMode=false;spacePhase=0;cameraYaw=0;cameraDist=8.5;cloudMode=false;dead=false;if(scene.userData.cloudGroup){scene.remove(scene.userData.cloudGroup);scene.userData.cloudGroup=null}scene.traverse(o=>{if(o.userData.ghostOriginals){o.userData.ghostOriginals.forEach(([m,op,tr])=>{m.transparent=tr;m.opacity=op});delete o.userData.ghostOriginals}});scene.remove(player);if(skeletonModel){scene.remove(skeletonModel);skeletonModel=null}player=null;document.getElementById('cloudScreen').style.display='none';document.getElementById('deathMessageBanner')?.remove();setDefecationVisual(false);showGameUI(true);document.getElementById('join').style.display='grid'};
 // Offline NPC dogs removed: only real online players appear in the park.
 others=[];
