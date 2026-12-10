@@ -181,7 +181,7 @@ io.on("connection", socket => {
     if (dist < 0.8 || dist > 3.6) return;
     const fx = -Math.sin(attacker.ry || 0), fz = -Math.cos(attacker.ry || 0);
     const facing = (dx * fx + dz * fz) / dist;
-    if (facing < 0.55) return;
+    if (facing < -0.25) return; // 넓은 시야각: 상대와 정면으로 마주볼 필요 없음
     const from = { x: target.x, z: target.z };
     const nx = dx / dist, nz = dz / dist;
     const to = { x: Math.max(-19, Math.min(19, target.x + nx * 13)), z: Math.max(-19, Math.min(19, target.z + nz * 13)) };
