@@ -104,10 +104,10 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
   <div id="poopStatus" style="display:none;margin-top:5px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 2px 4px #243b20,0 0 2px #243b20;font-size:11px;font-weight:900;text-align:center">💩 배변 중…</div>
 </div>
 <div id="toast"></div>
-<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">강아지 몇살까지 키울수 있나요? 맵 곳곳의 고기를 먹고 물그릇에서 물을 마셔 수치가 0이 되지 않도록 챙기고 기분이 0이되지않게 계속 놀아주세요. 15살까지 키웠다면 당신은 진정한 보호자입니다.</p>
+<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">게임설명: 배고픔,갈증,기분이 0이되지않게 관리해주세요! 그리고 밤에 사람을 보면 도망가세요! 노견을 조심하세요 예민할수있어요.</p>
 <label>닉네임</label><input id="nickname" maxlength="8" minlength="1" value="바니">
 <label>강아지 선택</label><select id="breed"><option value="maltipoo">말티푸</option><option value="poodle">푸들</option><option value="maltese">말티즈</option><option value="shihtzu">시츄</option><option value="bulldog">불독</option><option value="pom">포메라니안</option><option value="dachshund">닥스훈트</option></select>
-<button id="enter">잔디밭 입장하기 🌿</button><p class="note">현재는 플레이 테스트용 시제품입니다. 다른 기기의 실제 플레이어와 만나려면 온라인 서버 연결이 추가로 필요합니다.</p></div></div>
+<button id="enter">잔디밭 입장하기 🌿</button><p class="note">재미로 플레이 해주세요 :)</p></div></div>
 <div id="cloudScreen"><div class="card"><div id="lifespanResult">내가 키운 나이: 0살</div><h1>구름 위에서 잠시 쉬어가요</h1><p>아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.<br>당신의 작은 발자국도 이곳에 남아 있어요.</p><button id="reborn">다시태어나기</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -1094,7 +1094,7 @@ if(player&&!dead&&!cloudMode){
  if(changed)updateBars();
  if(!dead&&stats.h===0)die('배고픔을 이기지 못했어요','배가 고픈 시간이 너무 길었어요. 밥을 제때 챙겨주고 건강하게 돌봐주세요.');
  if(!dead&&stats.t===0)die('목마름으로 힘을 잃었어요','물 한 모금이 간절했어요. 깨끗한 물을 늘 마실 수 있도록 챙겨주세요.');
- if(!dead&&stats.m===0)die('외로움에 지쳤어요','강아지에게는 밥과 물만큼 함께 놀고 사랑을 나누는 시간도 필요해요. 자주 인사하고 곁에 있어 주세요.');
+ if(!dead&&stats.m===0)die('외로움에 지쳤어요','강아지에게는 밥과 물만큼 함께 놀고 사랑을 나누는 시간도 필요해요. 자주 놀아주세요.');
  if(!dead){
  let hurdleMoveStart=null;
  let fx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,fy=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;
@@ -1330,10 +1330,10 @@ label{font-size:13px;font-weight:850;color:#58735b}.card button{width:100%;paddi
   <div id="poopStatus" style="display:none;margin-top:5px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 2px 4px #243b20,0 0 2px #243b20;font-size:11px;font-weight:900;text-align:center">💩 배변 중…</div>
 </div>
 <div id="toast"></div>
-<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">강아지 몇살까지 키울수 있나요? 맵 곳곳의 고기를 먹고 물그릇에서 물을 마셔 수치가 0이 되지 않도록 챙기고 기분이 0이되지않게 계속 놀아주세요. 15살까지 키웠다면 당신은 진정한 보호자입니다.</p>
+<div id="join"><div class="card"><h1>🐶 강아지 15살까지 키우기</h1><p class="gameGuide">게임설명: 배고픔,갈증,기분이 0이되지않게 관리해주세요! 그리고 밤에 사람을 보면 도망가세요! 노견을 조심하세요 예민할수있어요.</p>
 <label>닉네임</label><input id="nickname" maxlength="8" minlength="1" value="바니">
 <label>강아지 선택</label><select id="breed"><option value="maltipoo">말티푸</option><option value="poodle">푸들</option><option value="maltese">말티즈</option><option value="shihtzu">시츄</option><option value="bulldog">불독</option><option value="pom">포메라니안</option><option value="dachshund">닥스훈트</option></select>
-<button id="enter">잔디밭 입장하기 🌿</button><p class="note">현재는 플레이 테스트용 시제품입니다. 다른 기기의 실제 플레이어와 만나려면 온라인 서버 연결이 추가로 필요합니다.</p></div></div>
+<button id="enter">잔디밭 입장하기 🌿</button><p class="note">재미로 플레이 해주세요:)</p></div></div>
 <div id="cloudScreen"><div class="card"><div id="lifespanResult">내가 키운 나이: 0살</div><h1>구름 위에서 잠시 쉬어가요</h1><p>아래 잔디밭에서는 친구들이 여전히 뛰어놀고 있어요.<br>당신의 작은 발자국도 이곳에 남아 있어요.</p><button id="reborn">다시태어나기</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
